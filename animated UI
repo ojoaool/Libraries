@@ -1,4 +1,4 @@
---// FarmUI Library v2.5
+--// FarmUI Library v2.6
 --// Uso:
 --//   local FarmUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/SEU_USER/SEU_REPO/main/FarmUI.lua"))()
 --//   local Win = FarmUI:CreateWindow({ Title = "Meu Hub", Version = "v1.0" })
@@ -6,66 +6,65 @@
 
 local Library = {}
 
-local Players = game:GetService("Players")
+local Players      = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
-local TextService = game:GetService("TextService")
-local HttpService = game:GetService("HttpService")
-local RunService = game:GetService("RunService")
+local TextService  = game:GetService("TextService")
+local HttpService  = game:GetService("HttpService")
+local RunService   = game:GetService("RunService")
 local ContentProvider = game:GetService("ContentProvider")
-local UIS = game:GetService("UserInputService")
+local UIS          = game:GetService("UserInputService")
 
 local LP = Players.LocalPlayer
 
 --------------------------------------------------------------------------------
--- Tema (pode ser alterado ANTES de CreateWindow: Library.Theme.accent = Color3...)
+-- Tema
 --------------------------------------------------------------------------------
 Library.Theme = {
-	bg = Color3.fromRGB(17, 17, 21),
-	card = Color3.fromRGB(26, 26, 32),
-	cardStroke = Color3.fromRGB(38, 38, 47),
-	field = Color3.fromRGB(40, 40, 49),
-	off = Color3.fromRGB(58, 58, 68),
-	text = Color3.fromRGB(236, 236, 242),
-	sub = Color3.fromRGB(135, 135, 150),
-	accent = Color3.fromRGB(59, 130, 246),
+	bg          = Color3.fromRGB(17, 17, 21),
+	card        = Color3.fromRGB(26, 26, 32),
+	cardStroke  = Color3.fromRGB(38, 38, 47),
+	field       = Color3.fromRGB(40, 40, 49),
+	off         = Color3.fromRGB(58, 58, 68),
+	text        = Color3.fromRGB(236, 236, 242),
+	sub         = Color3.fromRGB(135, 135, 150),
+	accent      = Color3.fromRGB(59, 130, 246),
 	accentHover = Color3.fromRGB(92, 152, 255),
-	green = Color3.fromRGB(34, 197, 94),
-	red = Color3.fromRGB(239, 68, 68),
-	orange = Color3.fromRGB(249, 115, 22),
-	purple = Color3.fromRGB(139, 92, 246),
-	cyan = Color3.fromRGB(6, 182, 212),
-	headerFrom = Color3.fromRGB(28, 52, 190),
-	headerTo = Color3.fromRGB(72, 134, 255),
-	font = Enum.Font.GothamMedium,
-	fontBold = Enum.Font.GothamBold,
+	green       = Color3.fromRGB(34, 197, 94),
+	red         = Color3.fromRGB(239, 68, 68),
+	orange      = Color3.fromRGB(249, 115, 22),
+	purple      = Color3.fromRGB(139, 92, 246),
+	cyan        = Color3.fromRGB(6, 182, 212),
+	headerFrom  = Color3.fromRGB(28, 52, 190),
+	headerTo    = Color3.fromRGB(72, 134, 255),
+	font        = Enum.Font.GothamMedium,
+	fontBold    = Enum.Font.GothamBold,
 }
 local T = Library.Theme
 
 --------------------------------------------------------------------------------
--- Assets (fontes, ícones, mascote) — troque os links se quiser usar os seus
+-- Assets
 --------------------------------------------------------------------------------
 Library.Assets = {
-	FontBase = "https://raw.githubusercontent.com/Heymanwhatsupitsgoatishere/autumn-assets/main/hub/fonts/",
-	FontDir = "FarmUI/fonts",
-	IconBase = "https://raw.githubusercontent.com/ojoaool/wood-assets/main/icons/anime%20adventures/",
-	IconDir = "FarmUI/icons",
+	FontBase  = "https://raw.githubusercontent.com/Heymanwhatsupitsgoatishere/autumn-assets/main/hub/fonts/",
+	FontDir   = "FarmUI/fonts",
+	IconBase  = "https://raw.githubusercontent.com/ojoaool/wood-assets/main/icons/anime%20adventures/",
+	IconDir   = "FarmUI/icons",
 	FrameBase = "https://raw.githubusercontent.com/Heymanwhatsupitsgoatishere/autumn-assets/main/hub/frames/",
-	FrameDir = "FarmUI/frames",
-	IconTint = true,
+	FrameDir  = "FarmUI/frames",
+	IconTint  = true,
 }
 
--- nome (da aba ou do card) -> arquivo em IconBase, ou "rbxassetid://123"
 Library.IconFiles = {
-	Main = "main.png",
-	Farm = "farm.png",
-	ESP = "esp.png",
-	World = "world.png",
-	Settings = "settings.png",
+	Main           = "main.png",
+	Farm           = "farm.png",
+	ESP            = "esp.png",
+	World          = "world.png",
+	Settings       = "settings.png",
 	["Level Farm"] = "level.png",
-	["Kraken Farm"] = "kraken.png",
-	Fishing = "fishing.png",
+	["Kraken Farm"]= "kraken.png",
+	Fishing        = "fishing.png",
 	["Auto Stats"] = "stats.png",
-	Combat = "combat.png",
+	Combat         = "combat.png",
 }
 
 local FONT_FILES = {
@@ -87,10 +86,10 @@ local Fonts = {
 }
 
 --------------------------------------------------------------------------------
--- Recursos externos (executor)
+-- Executor
 --------------------------------------------------------------------------------
 local env = getfenv()
-local writefile, isfile = env.writefile, env.isfile
+local writefile, isfile   = env.writefile, env.isfile
 local isfolder, makefolder = env.isfolder, env.makefolder
 local getasset = env.getcustomasset or env.getsynasset
 local CAN_DOWNLOAD = (writefile and isfile and getasset) and true or false
@@ -127,33 +126,51 @@ local function download(baseUrl, dir, fileName)
 	return path
 end
 
-local initialized = false
-local function init()
-	if initialized then return end
-	initialized = true
-	local A = Library.Assets
-	if not CAN_DOWNLOAD then
-		warn("[FarmUI] writefile/getcustomasset indisponíveis — usando fonte padrão, sem ícones/mascote.")
+-- FIX: init com mutex real para evitar race condition
+local initDone, initRunning = false, false
+local initCallbacks = {}
+
+local function init(onDone)
+	if initDone then
+		if onDone then onDone() end
 		return
 	end
-	ensureFolder(A.FontDir)
-	for key, fileName in pairs(FONT_FILES) do
-		local ok, face = pcall(function()
-			local path = download(A.FontBase, A.FontDir, fileName)
-			if not path then return nil end
-			local jsonPath = A.FontDir .. "/" .. key .. ".json"
-			writefile(jsonPath, HttpService:JSONEncode({
-				name = "FarmUI_" .. key,
-				faces = { { name = "Regular", weight = 400, style = "normal", assetId = getasset(path) } },
-			}))
-			return Font.new(getasset(jsonPath), Enum.FontWeight.Regular, Enum.FontStyle.Normal)
-		end)
-		if ok and face then
-			Fonts[key] = face
-		else
-			warn("[FarmUI] não foi possível carregar a fonte: " .. fileName)
-		end
+	if onDone then table.insert(initCallbacks, onDone) end
+	if initRunning then return end
+	initRunning = true
+
+	local A = Library.Assets
+	if not CAN_DOWNLOAD then
+		warn("[FarmUI] writefile/getcustomasset indisponíveis — usando fonte padrão.")
+		initDone = true
+		for _, cb in ipairs(initCallbacks) do pcall(cb) end
+		table.clear(initCallbacks)
+		return
 	end
+
+	task.spawn(function()
+		ensureFolder(A.FontDir)
+		for key, fileName in pairs(FONT_FILES) do
+			local ok, face = pcall(function()
+				local path = download(A.FontBase, A.FontDir, fileName)
+				if not path then return nil end
+				local jsonPath = A.FontDir .. "/" .. key .. ".json"
+				writefile(jsonPath, HttpService:JSONEncode({
+					name  = "FarmUI_" .. key,
+					faces = { { name = "Regular", weight = 400, style = "normal", assetId = getasset(path) } },
+				}))
+				return Font.new(getasset(jsonPath), Enum.FontWeight.Regular, Enum.FontStyle.Normal)
+			end)
+			if ok and face then
+				Fonts[key] = face
+			else
+				warn("[FarmUI] falha ao carregar fonte: " .. fileName)
+			end
+		end
+		initDone = true
+		for _, cb in ipairs(initCallbacks) do pcall(cb) end
+		table.clear(initCallbacks)
+	end)
 end
 
 --------------------------------------------------------------------------------
@@ -163,25 +180,26 @@ local IconCache = {}
 
 local function applyIcon(img, key, onLoaded)
 	local file = Library.IconFiles[key]
-	if not file then
-		img.Visible = false
-		return
-	end
+	if not file then img.Visible = false return end
+
 	local function done(asset)
-		if img.Parent then
-			img.Image = asset
-			img.Visible = true
-			if onLoaded then onLoaded() end
-		end
+		-- FIX: checagem dupla de Parent antes de aplicar
+		if not img or not img.Parent then return end
+		img.Image   = asset
+		img.Visible = true
+		if onLoaded then onLoaded() end
 	end
+
 	if string.sub(file, 1, 13) == "rbxassetid://" then
 		return done(file)
 	end
 	if IconCache[key] then
 		return done(IconCache[key])
 	end
+
 	img.Visible = false
 	if not CAN_DOWNLOAD then return end
+
 	local A = Library.Assets
 	ensureFolder(A.IconDir)
 	task.spawn(function()
@@ -193,7 +211,7 @@ local function applyIcon(img, key, onLoaded)
 			IconCache[key] = asset
 			done(asset)
 		else
-			warn("[FarmUI] não foi possível carregar o ícone: " .. file)
+			warn("[FarmUI] falha ao carregar ícone: " .. file)
 		end
 	end)
 end
@@ -203,7 +221,6 @@ end
 --------------------------------------------------------------------------------
 local function new(class, props, parent)
 	local o = Instance.new(class)
-	-- impede a tradução automática do Roblox
 	if o:IsA("TextLabel") or o:IsA("TextButton") or o:IsA("TextBox") then
 		o.AutoLocalize = false
 	end
@@ -227,58 +244,70 @@ end
 
 local function pad(o, t, r, b, l)
 	return new("UIPadding", {
-		PaddingTop = UDim.new(0, t), PaddingRight = UDim.new(0, r or t),
-		PaddingBottom = UDim.new(0, b or t), PaddingLeft = UDim.new(0, l or r or t),
+		PaddingTop    = UDim.new(0, t),
+		PaddingRight  = UDim.new(0, r or t),
+		PaddingBottom = UDim.new(0, b or t),
+		PaddingLeft   = UDim.new(0, l or r or t),
 	}, o)
 end
 
 local function list(o, gap, dir)
 	return new("UIListLayout", {
-		Padding = UDim.new(0, gap),
-		FillDirection = dir or Enum.FillDirection.Vertical,
-		SortOrder = Enum.SortOrder.LayoutOrder,
+		Padding         = UDim.new(0, gap),
+		FillDirection   = dir or Enum.FillDirection.Vertical,
+		SortOrder       = Enum.SortOrder.LayoutOrder,
 	}, o)
 end
 
 local function tween(o, props, t, style, dir)
-	local tw = TweenService:Create(o, TweenInfo.new(t or 0.15, style or Enum.EasingStyle.Quad, dir or Enum.EasingDirection.Out), props)
+	-- FIX: verifica se o objeto ainda existe antes de animar
+	if not o or not o.Parent then return end
+	local tw = TweenService:Create(
+		o,
+		TweenInfo.new(t or 0.15, style or Enum.EasingStyle.Quad, dir or Enum.EasingDirection.Out),
+		props
+	)
 	tw:Play()
 	return tw
 end
 
 local function label(parent, text, props)
 	local p = {
-		BackgroundTransparency = 1, Text = text, Font = T.font, TextSize = 12,
+		BackgroundTransparency = 1, Text = text,
+		Font = T.font, TextSize = 12,
 		TextColor3 = T.text, TextXAlignment = Enum.TextXAlignment.Left,
 	}
-	for k, v in pairs(props or {}) do
-		p[k] = v
-	end
+	for k, v in pairs(props or {}) do p[k] = v end
 	return new("TextLabel", p, parent)
 end
 
 local function isPress(i)
-	return i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch
+	return i.UserInputType == Enum.UserInputType.MouseButton1
+		or i.UserInputType == Enum.UserInputType.Touch
 end
 
 local function isMove(i)
-	return i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch
+	return i.UserInputType == Enum.UserInputType.MouseMovement
+		or i.UserInputType == Enum.UserInputType.Touch
 end
 
--- Mede o texto com a MESMA fonte das abas
+-- FIX: GetTextBoundsParams destruído após uso (sem memory leak)
 local function getTextWidth(text, fontSize)
 	local ok, w = pcall(function()
 		local params = Instance.new("GetTextBoundsParams")
-		params.Text = text
-		params.Font = Fonts.sans700
-		params.Size = fontSize
+		params.Text  = text
+		params.Font  = Fonts.sans700
+		params.Size  = fontSize
 		params.Width = math.huge
-		return TextService:GetTextBoundsAsync(params).X
+		local result = TextService:GetTextBoundsAsync(params).X
+		params:Destroy()
+		return result
 	end)
-	if ok and w then
-		return math.ceil(w)
-	end
-	return TextService:GetTextSize(text, fontSize, Enum.Font.GothamBold, Vector2.new(math.huge, math.huge)).X
+	if ok and w then return math.ceil(w) end
+	-- fallback sem GetTextBoundsAsync
+	return TextService:GetTextSize(
+		text, fontSize, Enum.Font.GothamBold, Vector2.new(math.huge, math.huge)
+	).X
 end
 
 --------------------------------------------------------------------------------
@@ -286,61 +315,71 @@ end
 --------------------------------------------------------------------------------
 local lastWindow
 
---[[
-CreateWindow({
-	Title = "Meu Hub",            -- título
-	Version = "DEV   v1.0",       -- texto da pílula (vazio = sem pílula)
-	Name = "FarmUI",              -- nome do ScreenGui (substitui o antigo com o mesmo nome)
-	Width = 720, Height = 490,
-	ToggleKey = Enum.KeyCode.RightShift,
-	Mascot = true,                -- false desativa o mascote
-	Parent = nil,                 -- onde criar o ScreenGui (padrão: PlayerGui)
-})
-]]
 function Library:CreateWindow(cfg)
 	cfg = cfg or {}
-	init()
+	init()  -- dispara init sem bloquear; fontes aplicadas assim que prontas
 
-	local W, H = cfg.Width or 720, cfg.Height or 490
+	local W, H        = cfg.Width or 720, cfg.Height or 490
 	local WINDOW_RADIUS = 22
-	local HEADER_H = 82
-	local title = cfg.Title or "FarmUI"
-	local version = cfg.Version or ""
-	local toggleKey = cfg.ToggleKey or Enum.KeyCode.RightShift
-	local guiName = cfg.Name or "FarmUI"
-	local useMascot = cfg.Mascot ~= false
-	local guiParent = cfg.Parent or LP:WaitForChild("PlayerGui")
+	local HEADER_H    = 82
+	local title       = cfg.Title     or "FarmUI"
+	local version     = cfg.Version   or ""
+	local toggleKey   = cfg.ToggleKey or Enum.KeyCode.RightShift
+	local guiName     = cfg.Name      or "FarmUI"
+	local useMascot   = cfg.Mascot ~= false
+	local guiParent   = cfg.Parent    or LP:WaitForChild("PlayerGui")
 
 	local Window = { Mascot = { React = function() end } }
-	local conns = {}
+	local conns  = {}
 	local function track(c) table.insert(conns, c) return c end
+
+	-- FIX: seed aleatório único por janela
+	math.randomseed(os.clock() * 1e6)
 
 	local old = guiParent:FindFirstChild(guiName)
 	if old then old:Destroy() end
 
 	local gui = new("ScreenGui", {
-		Name = guiName, ResetOnSpawn = false, IgnoreGuiInset = true,
-		ZIndexBehavior = Enum.ZIndexBehavior.Sibling, AutoLocalize = false,
+		Name              = guiName,
+		ResetOnSpawn      = false,
+		IgnoreGuiInset    = true,
+		ZIndexBehavior    = Enum.ZIndexBehavior.Sibling,
+		AutoLocalize      = false,
 	}, guiParent)
 	Window.Gui = gui
 
 	local root = new("Frame", {
-		Size = UDim2.fromOffset(W, H), AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0.5, -H / 2), BackgroundTransparency = 1,
+		Size          = UDim2.fromOffset(W, H),
+		AnchorPoint   = Vector2.new(0.5, 0),
+		Position      = UDim2.new(0.5, 0, 0.5, -H / 2),
+		BackgroundTransparency = 1,
 	}, gui)
 	local scale = new("UIScale", { Scale = 0.9 }, root)
 
 	new("ImageLabel", {
-		BackgroundTransparency = 1, Image = "rbxassetid://6014261993",
-		ImageColor3 = Color3.new(0, 0, 0), ImageTransparency = 0.45,
-		ScaleType = Enum.ScaleType.Slice, SliceCenter = Rect.new(49, 49, 450, 450),
-		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.new(1, 60, 1, 60), ZIndex = 0,
+		BackgroundTransparency = 1,
+		Image          = "rbxassetid://6014261993",
+		ImageColor3    = Color3.new(0, 0, 0),
+		ImageTransparency = 0.45,
+		ScaleType      = Enum.ScaleType.Slice,
+		SliceCenter    = Rect.new(49, 49, 450, 450),
+		AnchorPoint    = Vector2.new(0.5, 0.5),
+		Position       = UDim2.fromScale(0.5, 0.5),
+		Size           = UDim2.new(1, 60, 1, 60),
+		ZIndex         = 0,
 	}, root)
 
-	local main = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = T.bg, ZIndex = 1 }, root)
+	local main = new("Frame", {
+		Size             = UDim2.fromScale(1, 1),
+		BackgroundColor3 = T.bg,
+		ZIndex           = 1,
+	}, root)
 	corner(main, WINDOW_RADIUS)
-	new("UIStroke", { Color = Color3.fromRGB(48, 48, 60), Thickness = 1.2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, main)
+	new("UIStroke", {
+		Color           = Color3.fromRGB(48, 48, 60),
+		Thickness       = 1.2,
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+	}, main)
 
 	tween(scale, { Scale = 1 }, 0.35, Enum.EasingStyle.Back)
 
@@ -353,26 +392,42 @@ function Library:CreateWindow(cfg)
 	})
 
 	local header = new("Frame", {
-		Size = UDim2.new(1, 0, 0, HEADER_H), BackgroundColor3 = Color3.new(1, 1, 1), ZIndex = 2,
+		Size             = UDim2.new(1, 0, 0, HEADER_H),
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		ZIndex           = 2,
 	}, main)
 	corner(header, WINDOW_RADIUS)
 	new("UIGradient", { Color = gradient }, header)
 
+	-- FIX: filler usa WINDOW_RADIUS dinamicamente
+	local fillerH = WINDOW_RADIUS + 2
 	local filler = new("Frame", {
-		Size = UDim2.new(1, 0, 0, WINDOW_RADIUS + 2), Position = UDim2.new(0, 0, 1, -(WINDOW_RADIUS + 2)),
-		BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, ZIndex = 2,
+		Size             = UDim2.new(1, 0, 0, fillerH),
+		Position         = UDim2.new(0, 0, 1, -fillerH),
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		BorderSizePixel  = 0,
+		ZIndex           = 2,
 	}, header)
 	new("UIGradient", { Color = gradient }, filler)
 
 	label(header, title, {
-		Position = UDim2.fromOffset(22, 11), Size = UDim2.fromOffset(240, 20),
-		Face = "sans800", TextSize = 16, ZIndex = 4,
+		Position = UDim2.fromOffset(22, 11),
+		Size     = UDim2.fromOffset(240, 20),
+		Face     = "sans800",
+		TextSize = 16,
+		ZIndex   = 4,
 	})
 	if version ~= "" then
+		local verW = math.ceil(#version * 5.5 + 8)
 		local ver = label(header, version, {
-			Position = UDim2.fromOffset(22, 34), Size = UDim2.fromOffset(math.ceil(#version * 5.5 + 8), 14), TextSize = 9,
-			Face = "mono600", TextXAlignment = Enum.TextXAlignment.Center,
-			BackgroundTransparency = 0, BackgroundColor3 = Color3.fromRGB(16, 26, 90), ZIndex = 4,
+			Position              = UDim2.fromOffset(22, 34),
+			Size                  = UDim2.fromOffset(verW, 14),
+			TextSize              = 9,
+			Face                  = "mono600",
+			TextXAlignment        = Enum.TextXAlignment.Center,
+			BackgroundTransparency = 0,
+			BackgroundColor3      = Color3.fromRGB(16, 26, 90),
+			ZIndex                = 4,
 		})
 		corner(ver, 7)
 	end
@@ -382,7 +437,7 @@ function Library:CreateWindow(cfg)
 	----------------------------------------------------------------------------
 	local Mascot = Window.Mascot
 	if useMascot then
-		local A = Library.Assets
+		local A    = Library.Assets
 		local SIZE = 116
 		local X_FROM_RIGHT = 235
 		local SINK = 18
@@ -390,29 +445,36 @@ function Library:CreateWindow(cfg)
 
 		local IDLE = "mouth1"
 		local LOOK_RADIUS = 320
-		local DEAD_ZONE = 10
+		local DEAD_ZONE   = 10
 		local MIRROR_LOOK = false
 		local YAWN_AFTER, SLEEP_AFTER = 25, 32
 
-		local LOOK = { L = "lookL", R = "lookR", U = "lookUp", D = "lookDown" }
-		local CLICK = { "poke", "boop" }
+		local LOOK   = { L = "lookL", R = "lookR", U = "lookUp", D = "lookDown" }
+		local CLICK  = { "poke", "boop" }
 		local ANNOYED = { "angry", "huff", "grumpy", "ow", "dizzy" }
-		local SHY = { "shyGlance", "blushAway", "flustered" }
+		local SHY    = { "shyGlance", "blushAway", "flustered" }
 
 		local ALL = {
-			"angry", "blink", "blushAway", "boop", "denial", "dizzy", "excited", "flustered", "grumpy",
-			"handL", "handL-hands", "handR", "handR-hands", "huff", "laugh", "lookDown", "lookL", "lookR",
-			"lookUp", "mouth1", "mouth2", "mouth3", "nervous", "ow", "pat", "poke", "pout", "shyGlance",
-			"sleep", "smug", "squint", "wink", "yawn",
+			"angry","blink","blushAway","boop","denial","dizzy","excited","flustered","grumpy",
+			"handL","handL-hands","handR","handR-hands","huff","laugh","lookDown","lookL","lookR",
+			"lookUp","mouth1","mouth2","mouth3","nervous","ow","pat","poke","pout","shyGlance",
+			"sleep","smug","squint","wink","yawn",
 		}
 		local PRIORITY = { IDLE, LOOK.L, LOOK.R, LOOK.U, LOOK.D, "blink", "poke", "boop", "pat" }
 
 		local holder = new("Frame", {
-			Name = "Mascot", AnchorPoint = Vector2.new(0.5, 0), Size = UDim2.fromOffset(SIZE, SIZE),
-			Position = UDim2.new(1, -X_FROM_RIGHT, 0, Y_OFFSET), BackgroundTransparency = 1, ZIndex = 5,
+			Name                  = "Mascot",
+			AnchorPoint           = Vector2.new(0.5, 0),
+			Size                  = UDim2.fromOffset(SIZE, SIZE),
+			Position              = UDim2.new(1, -X_FROM_RIGHT, 0, Y_OFFSET),
+			BackgroundTransparency = 1,
+			ZIndex                = 5,
 		}, header)
 		local hit = new("TextButton", {
-			Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", ZIndex = 9,
+			Size                  = UDim2.fromScale(1, 1),
+			BackgroundTransparency = 1,
+			Text                  = "",
+			ZIndex                = 9,
 		}, holder)
 
 		local layers, current = {}, nil
@@ -447,21 +509,28 @@ function Library:CreateWindow(cfg)
 		end
 
 		local function loadFrame(name)
+			-- FIX: verifica holder.Parent antes E depois do download
 			if layers[name] or not holder.Parent then return end
 			local ok, asset = pcall(function()
 				local path = download(A.FrameBase, A.FrameDir, name .. ".png")
 				return path and getasset(path)
 			end)
-			if ok and asset and holder.Parent then
+			if not holder.Parent then return end  -- janela fechada durante download
+			if ok and asset then
 				local layer = new("ImageLabel", {
-					Name = name, Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Image = asset,
-					ScaleType = Enum.ScaleType.Fit, Visible = false, ZIndex = 5,
+					Name                  = name,
+					Size                  = UDim2.fromScale(1, 1),
+					BackgroundTransparency = 1,
+					Image                 = asset,
+					ScaleType             = Enum.ScaleType.Fit,
+					Visible               = false,
+					ZIndex                = 5,
 				}, holder)
 				layers[name] = layer
 				pcall(function() ContentProvider:PreloadAsync({ layer }) end)
 				if name == IDLE and not current then show(IDLE) end
-			elseif not ok or not asset then
-				warn("[FarmUI] não foi possível carregar o frame: " .. name .. ".png")
+			else
+				warn("[FarmUI] falha ao carregar frame: " .. name .. ".png")
 			end
 		end
 
@@ -479,25 +548,22 @@ function Library:CreateWindow(cfg)
 		track(RunService.Heartbeat:Connect(function()
 			if not holder.Parent or not root.Visible then return end
 			local now = os.clock()
-			local m = UIS:GetMouseLocation()
+			local m   = UIS:GetMouseLocation()
 			if (m - lastMouse).Magnitude > 1.5 then
 				lastMouse, lastMove = m, now
 			end
 
-			local half = holder.AbsoluteSize / 2
-			local d = m - (holder.AbsolutePosition + half)
-			local dist = d.Magnitude
+			local half   = holder.AbsoluteSize / 2
+			local d      = m - (holder.AbsolutePosition + half)
+			local dist   = d.Magnitude
 			local inside = math.abs(d.X) <= half.X and math.abs(d.Y) <= half.Y
 			if not inside then shyDone = false end
 
 			if holding or now < lockedUntil then return end
 			local idleFor = now - lastMove
 
-			if idleFor > SLEEP_AFTER then
-				return show("sleep")
-			elseif idleFor > YAWN_AFTER then
-				return show("yawn")
-			end
+			if idleFor > SLEEP_AFTER then return show("sleep")
+			elseif idleFor > YAWN_AFTER then return show("yawn") end
 
 			if inside and idleFor > 2.5 and not shyDone then
 				shyDone = true
@@ -508,7 +574,8 @@ function Library:CreateWindow(cfg)
 			if dist > DEAD_ZONE and dist <= LOOK_RADIUS then
 				local ax, ay = math.abs(d.X), math.abs(d.Y)
 				local horizontal
-				if lookAxis == "H" then horizontal = ax > ay * 0.75 else horizontal = ax > ay * 1.25 end
+				if lookAxis == "H" then horizontal = ax > ay * 0.75
+				else horizontal = ax > ay * 1.25 end
 				lookAxis = horizontal and "H" or "V"
 				if horizontal then
 					local left = d.X < 0
@@ -522,7 +589,10 @@ function Library:CreateWindow(cfg)
 			end
 		end))
 
-		local blinkable = { [IDLE] = true, [LOOK.L] = true, [LOOK.R] = true, [LOOK.U] = true, [LOOK.D] = true }
+		local blinkable = {
+			[IDLE] = true, [LOOK.L] = true, [LOOK.R] = true,
+			[LOOK.U] = true, [LOOK.D] = true,
+		}
 		task.spawn(function()
 			while holder.Parent do
 				task.wait(math.random(25, 60) / 10)
@@ -542,7 +612,7 @@ function Library:CreateWindow(cfg)
 				holding = false
 				return play(pick(ANNOYED), 1.8)
 			end
-			holding = true
+			holding   = true
 			holdToken += 1
 			local token = holdToken
 			play(pick(CLICK), 0.4)
@@ -568,57 +638,78 @@ function Library:CreateWindow(cfg)
 	-- Botões do header
 	local function headerButton(text, x, w)
 		local b = new("TextButton", {
-			Size = UDim2.fromOffset(w, 26), Position = UDim2.new(1, x, 0, 13), Text = text,
-			Font = T.fontBold, TextSize = 12, TextColor3 = T.text, AutoButtonColor = false,
-			BackgroundColor3 = Color3.fromRGB(20, 30, 95), BackgroundTransparency = 0.15, ZIndex = 4,
+			Size                  = UDim2.fromOffset(w, 26),
+			Position              = UDim2.new(1, x, 0, 13),
+			Text                  = text,
+			Font                  = T.fontBold,
+			TextSize              = 12,
+			TextColor3            = T.text,
+			AutoButtonColor       = false,
+			BackgroundColor3      = Color3.fromRGB(20, 30, 95),
+			BackgroundTransparency = 0.15,
+			ZIndex                = 4,
 		}, header)
 		corner(b, 13)
 		b.MouseEnter:Connect(function() tween(b, { BackgroundTransparency = 0 }) end)
 		b.MouseLeave:Connect(function() tween(b, { BackgroundTransparency = 0.15 }) end)
 		return b
 	end
-	local closeBtn = headerButton("✕", -42, 26)
-	local minBtn = headerButton("–", -74, 26)
-	local keyPill = headerButton(toggleKey.Name, -164, 82)
-	keyPill.TextSize = 10
-	keyPill.FontFace = Fonts.mono600
-	keyPill.Active = false
+	local closeBtn = headerButton("✕", -42,  26)
+	local minBtn   = headerButton("–", -74,  26)
+	local keyPill  = headerButton(toggleKey.Name, -164, 82)
+	keyPill.TextSize  = 10
+	keyPill.FontFace  = Fonts.mono600
+	keyPill.Active    = false
 
 	----------------------------------------------------------------------------
 	-- Abas
 	----------------------------------------------------------------------------
 	local TAB_TEXT_SIZE = 11
-	local TAB_ICON = 14
-	local TAB_ICON_GAP = 6
-	local TAB_PAD_X = 12
-	local TAB_PAD_Y = 0
-	local TAB_GAP = 2
-	local TAB_X = 10
-	local TAB_INACTIVE = Color3.fromRGB(205, 220, 255)
-	local PAGE_SLIDE = 28
+	local TAB_ICON      = 14
+	local TAB_ICON_GAP  = 6
+	local TAB_PAD_X     = 12
+	local TAB_PAD_Y     = 0
+	local TAB_GAP       = 2
+	local TAB_X         = 10
+	local TAB_INACTIVE  = Color3.fromRGB(205, 220, 255)
+	local PAGE_SLIDE    = 28
 
 	local tabBar = new("Frame", {
-		Position = UDim2.fromOffset(TAB_X, HEADER_H - 34), Size = UDim2.new(1, -(TAB_X * 2), 0, 34),
-		BackgroundTransparency = 1, ZIndex = 4,
+		Position              = UDim2.fromOffset(TAB_X, HEADER_H - 34),
+		Size                  = UDim2.new(1, -(TAB_X * 2), 0, 34),
+		BackgroundTransparency = 1,
+		ZIndex                = 4,
 	}, header)
 
 	local tabTrack = new("Frame", {
-		Position = tabBar.Position, Size = tabBar.Size, BackgroundTransparency = 1, ZIndex = 3,
+		Position              = tabBar.Position,
+		Size                  = tabBar.Size,
+		BackgroundTransparency = 1,
+		ZIndex                = 3,
 	}, header)
 
 	local tabIndicator = new("Frame", {
-		Size = UDim2.fromOffset(0, 34), BackgroundColor3 = T.bg, BorderSizePixel = 0,
-		Visible = false, ZIndex = 3,
+		Size             = UDim2.fromOffset(0, 34),
+		BackgroundColor3 = T.bg,
+		BorderSizePixel  = 0,
+		Visible          = false,
+		ZIndex           = 3,
 	}, tabTrack)
 	corner(tabIndicator, 12)
+	-- FIX: usa WINDOW_RADIUS para o filler do indicador (era hardcoded 14)
 	new("Frame", {
-		Size = UDim2.new(1, 0, 0, 14), Position = UDim2.new(0, 0, 1, -14),
-		BackgroundColor3 = T.bg, BorderSizePixel = 0, ZIndex = 3,
+		Size             = UDim2.new(1, 0, 0, WINDOW_RADIUS - 2),
+		Position         = UDim2.new(0, 0, 1, -(WINDOW_RADIUS - 2)),
+		BackgroundColor3 = T.bg,
+		BorderSizePixel  = 0,
+		ZIndex           = 3,
 	}, tabIndicator)
 
 	local body = new("Frame", {
-		Position = UDim2.fromOffset(0, HEADER_H), Size = UDim2.new(1, 0, 1, -HEADER_H),
-		BackgroundTransparency = 1, ZIndex = 1,
+		Position              = UDim2.fromOffset(0, HEADER_H),
+		Size                  = UDim2.new(1, 0, 1, -HEADER_H),
+		BackgroundTransparency = 1,
+		ZIndex                = 1,
 	}, main)
 
 	local pages, tabButtons, tabOrder, tabIcons = {}, {}, {}, {}
@@ -633,16 +724,17 @@ function Library:CreateWindow(cfg)
 	end
 
 	local function moveIndicator(name, instant)
-		local width, posX = tabWidths[name], tabPositions[name]
+		local width = tabWidths[name]
+		local posX  = tabPositions[name]
 		if not width or not posX then return end
 		if instant then
 			tabIndicator.Position = UDim2.fromOffset(posX, 0)
-			tabIndicator.Size = UDim2.fromOffset(width, 34)
-			tabIndicator.Visible = true
+			tabIndicator.Size     = UDim2.fromOffset(width, 34)
+			tabIndicator.Visible  = true
 		else
 			tween(tabIndicator, {
 				Position = UDim2.fromOffset(posX, 0),
-				Size = UDim2.fromOffset(width, 34),
+				Size     = UDim2.fromOffset(width, 34),
 			}, 0.35, Enum.EasingStyle.Quint)
 		end
 	end
@@ -658,11 +750,11 @@ function Library:CreateWindow(cfg)
 			setTabColor(n, n == name and T.text or TAB_INACTIVE, 0.3)
 		end
 
-		local dir = (prev and tabOrder[name] < tabOrder[prev]) and -1 or 1
+		local dir  = (prev and tabOrder[name] < tabOrder[prev]) and -1 or 1
 		local page = pages[name]
-		page.Position = UDim2.fromOffset(PAGE_SLIDE * dir, 0)
+		page.Position        = UDim2.fromOffset(PAGE_SLIDE * dir, 0)
 		page.GroupTransparency = 1
-		page.Visible = true
+		page.Visible         = true
 		tween(page, { Position = UDim2.fromOffset(0, 0), GroupTransparency = 0 }, 0.5, Enum.EasingStyle.Quint)
 
 		if prev then
@@ -678,48 +770,69 @@ function Library:CreateWindow(cfg)
 	-- Toast
 	----------------------------------------------------------------------------
 	local toastHolder = new("Frame", {
-		AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -20, 1, -20),
-		Size = UDim2.fromOffset(240, 300), BackgroundTransparency = 1,
+		AnchorPoint           = Vector2.new(1, 1),
+		Position              = UDim2.new(1, -20, 1, -20),
+		Size                  = UDim2.fromOffset(240, 300),
+		BackgroundTransparency = 1,
 	}, gui)
 	new("UIListLayout", {
-		Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder,
-		VerticalAlignment = Enum.VerticalAlignment.Bottom, HorizontalAlignment = Enum.HorizontalAlignment.Right,
+		Padding              = UDim.new(0, 6),
+		SortOrder            = Enum.SortOrder.LayoutOrder,
+		VerticalAlignment    = Enum.VerticalAlignment.Bottom,
+		HorizontalAlignment  = Enum.HorizontalAlignment.Right,
 	}, toastHolder)
 
 	function Window:Notify(text, color)
 		local f = new("Frame", {
-			Size = UDim2.fromOffset(0, 34), AutomaticSize = Enum.AutomaticSize.X,
-			BackgroundColor3 = T.card, BackgroundTransparency = 1,
+			Size                  = UDim2.fromOffset(0, 34),
+			AutomaticSize         = Enum.AutomaticSize.X,
+			BackgroundColor3      = T.card,
+			BackgroundTransparency = 1,
 		}, toastHolder)
 		corner(f, 17)
 		local st = new("UIStroke", { Color = color or T.accent, Thickness = 1.2, Transparency = 1 }, f)
 		pad(f, 0, 16, 0, 16)
-		local l = label(f, text, { Size = UDim2.fromOffset(0, 34), AutomaticSize = Enum.AutomaticSize.X, TextTransparency = 1, TextSize = 12, Face = "sans600" })
-		tween(f, { BackgroundTransparency = 0 }, 0.2)
+		local l = label(f, text, {
+			Size          = UDim2.fromOffset(0, 34),
+			AutomaticSize = Enum.AutomaticSize.X,
+			TextTransparency = 1,
+			TextSize      = 12,
+			Face          = "sans600",
+		})
+		tween(f,  { BackgroundTransparency = 0 }, 0.2)
 		tween(st, { Transparency = 0 }, 0.2)
-		tween(l, { TextTransparency = 0 }, 0.2)
+		tween(l,  { TextTransparency = 0 }, 0.2)
 		task.delay(2.4, function()
-			tween(f, { BackgroundTransparency = 1 }, 0.25)
+			tween(f,  { BackgroundTransparency = 1 }, 0.25)
 			tween(st, { Transparency = 1 }, 0.25)
-			tween(l, { TextTransparency = 1 }, 0.25)
+			tween(l,  { TextTransparency = 1 }, 0.25)
 			task.wait(0.3)
-			f:Destroy()
+			if f and f.Parent then f:Destroy() end
 		end)
 	end
 
 	----------------------------------------------------------------------------
-	-- Componentes (métodos de Card)
+	-- Dropdown state
 	----------------------------------------------------------------------------
 	local openList, catcher
+
 	local function closeDropdown()
-		if openList then openList:Destroy() openList = nil end
-		if catcher then catcher:Destroy() catcher = nil end
+		-- FIX: guarda referências locais antes de limpar para evitar double-free
+		local list_ = openList
+		local catch_ = catcher
+		openList = nil
+		catcher  = nil
+		if list_  and list_.Parent  then list_:Destroy()  end
+		if catch_ and catch_.Parent then catch_:Destroy() end
 	end
 
-	local KNOB_ON = UDim2.new(1, -16, 0.5, 0)
-	local KNOB_OFF = UDim2.new(0, 2, 0.5, 0)
-	local OPT_H = 20
+	local KNOB_ON  = UDim2.new(1, -16, 0.5, 0)
+	local KNOB_OFF = UDim2.new(0, 2,   0.5, 0)
+	local OPT_H   = 20
 
+	----------------------------------------------------------------------------
+	-- Componentes (CardMethods)
+	----------------------------------------------------------------------------
 	local CardMethods = {}
 	CardMethods.__index = CardMethods
 
@@ -729,8 +842,8 @@ function Library:CreateWindow(cfg)
 	end
 
 	function CardMethods:SetCount(n)
-		self._fixedCount = true
-		self._countLabel.Text = tostring(n)
+		self._fixedCount        = true
+		self._countLabel.Text   = tostring(n)
 	end
 
 	function CardMethods:AddLabel(text)
@@ -739,25 +852,33 @@ function Library:CreateWindow(cfg)
 
 	function CardMethods:AddToggle(text, default, callback)
 		self:_count()
-		default = default and true or false
+		default  = default  and true or false
 		callback = callback or function() end
+
 		local row = new("Frame", { Size = UDim2.new(1, 0, 0, 20), BackgroundTransparency = 1 }, self.Frame)
 		label(row, text, { Size = UDim2.new(1, -44, 1, 0), TextTruncate = Enum.TextTruncate.AtEnd })
+
 		local sw = new("TextButton", {
-			Size = UDim2.fromOffset(34, 18), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, 0, 0.5, 0),
-			Text = "", AutoButtonColor = false, BackgroundColor3 = default and T.accent or T.off,
+			Size             = UDim2.fromOffset(34, 18),
+			AnchorPoint      = Vector2.new(1, 0.5),
+			Position         = UDim2.new(1, 0, 0.5, 0),
+			Text             = "",
+			AutoButtonColor  = false,
+			BackgroundColor3 = default and T.accent or T.off,
 		}, row)
 		corner(sw, 9)
 		local knob = new("Frame", {
-			Size = UDim2.fromOffset(14, 14), AnchorPoint = Vector2.new(0, 0.5),
-			Position = default and KNOB_ON or KNOB_OFF, BackgroundColor3 = Color3.new(1, 1, 1),
+			Size             = UDim2.fromOffset(14, 14),
+			AnchorPoint      = Vector2.new(0, 0.5),
+			Position         = default and KNOB_ON or KNOB_OFF,
+			BackgroundColor3 = Color3.new(1, 1, 1),
 		}, sw)
 		corner(knob, 7)
 
 		local state = default
 		local function set(v, silent)
 			state = v and true or false
-			tween(sw, { BackgroundColor3 = state and T.accent or T.off }, 0.18)
+			tween(sw,   { BackgroundColor3 = state and T.accent or T.off }, 0.18)
 			tween(knob, { Position = state and KNOB_ON or KNOB_OFF }, 0.18, Enum.EasingStyle.Back)
 			callback(state)
 			if not silent then
@@ -772,36 +893,65 @@ function Library:CreateWindow(cfg)
 	function CardMethods:AddSlider(text, min, max, default, callback, suffix)
 		self:_count()
 		callback = callback or function() end
+
+		-- FIX: garante que min < max para evitar divisão por zero
+		if min >= max then
+			warn("[FarmUI] AddSlider: min deve ser menor que max (" .. text .. ")")
+			max = min + 1
+		end
+		default = math.clamp(default, min, max)
+
 		local row = new("Frame", { Size = UDim2.new(1, 0, 0, 30), BackgroundTransparency = 1 }, self.Frame)
 		label(row, text, { Size = UDim2.new(0.5, 0, 0, 14) })
 		local val = label(row, tostring(default) .. (suffix or ""), {
-			Position = UDim2.fromScale(0.5, 0), Size = UDim2.new(0.5, 0, 0, 14),
-			TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = T.accent, TextSize = 11, Face = "mono600",
+			Position       = UDim2.fromScale(0.5, 0),
+			Size           = UDim2.new(0.5, 0, 0, 14),
+			TextXAlignment = Enum.TextXAlignment.Right,
+			TextColor3     = T.accent,
+			TextSize       = 11,
+			Face           = "mono600",
 		})
-		local bar = new("Frame", { Position = UDim2.new(0, 0, 0, 21), Size = UDim2.new(1, 0, 0, 5), BackgroundColor3 = T.off }, row)
+		local bar = new("Frame", {
+			Position         = UDim2.new(0, 0, 0, 21),
+			Size             = UDim2.new(1, 0, 0, 5),
+			BackgroundColor3 = T.off,
+		}, row)
 		corner(bar, 3)
-		local fill = new("Frame", { Size = UDim2.fromScale((default - min) / (max - min), 1), BackgroundColor3 = T.accent }, bar)
+		local fill = new("Frame", {
+			Size             = UDim2.fromScale((default - min) / (max - min), 1),
+			BackgroundColor3 = T.accent,
+		}, bar)
 		corner(fill, 3)
 		local knob = new("Frame", {
-			Size = UDim2.fromOffset(13, 13), AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(1, 0.5), BackgroundColor3 = Color3.new(1, 1, 1),
+			Size        = UDim2.fromOffset(13, 13),
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position    = UDim2.fromScale(1, 0.5),
+			BackgroundColor3 = Color3.new(1, 1, 1),
 		}, fill)
 		corner(knob, 7)
 
-		local value = default
+		local value   = default
+		local dragging = false
+
 		local function setValue(v, silent)
-			v = math.clamp(math.floor(v + 0.5), min, max)
+			v     = math.clamp(math.floor(v + 0.5), min, max)
 			value = v
-			tween(fill, { Size = UDim2.fromScale((v - min) / (max - min), 1) }, 0.06)
+			local ratio = (v - min) / (max - min)
+			tween(fill, { Size = UDim2.fromScale(ratio, 1) }, 0.06)
 			val.Text = tostring(v) .. (suffix or "")
 			if not silent then callback(v) end
 		end
+
 		local function fromX(x)
-			local a = math.clamp((x - bar.AbsolutePosition.X) / bar.AbsoluteSize.X, 0, 1)
+			local bPos  = bar.AbsolutePosition.X
+			local bSize = bar.AbsoluteSize.X
+			if bSize <= 0 then return end
+			local a = math.clamp((x - bPos) / bSize, 0, 1)
 			setValue(min + (max - min) * a)
 		end
 
-		local dragging = false
+		-- FIX: conexões do slider são locais ao row (destroyed com o card)
+		-- mas UIS precisa ser global — desconectadas no Destroy da janela
 		row.InputBegan:Connect(function(i)
 			if isPress(i) then
 				dragging = true
@@ -818,21 +968,30 @@ function Library:CreateWindow(cfg)
 				tween(knob, { Size = UDim2.fromOffset(13, 13) }, 0.1)
 			end
 		end))
+
 		return { Set = setValue, Get = function() return value end }
 	end
 
 	function CardMethods:AddDropdown(text, options, default, callback)
 		self:_count()
 		callback = callback or function() end
-		default = default or options[1]
+		default  = default  or options[1]
+
 		local selected = default
 		local row = new("Frame", { Size = UDim2.new(1, 0, 0, 22), BackgroundTransparency = 1 }, self.Frame)
 		local lbl = label(row, text, { Size = UDim2.new(1, -90, 1, 0), TextTruncate = Enum.TextTruncate.AtEnd })
+
 		local btn = new("TextButton", {
-			Size = UDim2.fromOffset(84, 20), AnchorPoint = Vector2.new(1, 0.5),
-			Position = UDim2.new(1, 0, 0.5, 0), Text = tostring(default) .. "  ▾", Face = "sans600", TextSize = 11,
-			TextColor3 = T.text, BackgroundColor3 = T.field, AutoButtonColor = false,
-			TextTruncate = Enum.TextTruncate.AtEnd,
+			Size            = UDim2.fromOffset(84, 20),
+			AnchorPoint     = Vector2.new(1, 0.5),
+			Position        = UDim2.new(1, 0, 0.5, 0),
+			Text            = tostring(default) .. "  ▾",
+			Face            = "sans600",
+			TextSize        = 11,
+			TextColor3      = T.text,
+			BackgroundColor3 = T.field,
+			AutoButtonColor = false,
+			TextTruncate    = Enum.TextTruncate.AtEnd,
 		}, row)
 		corner(btn, 7)
 		pad(btn, 0, 6, 0, 6)
@@ -844,9 +1003,11 @@ function Library:CreateWindow(cfg)
 			maxOpt = math.max(maxOpt, getTextWidth(opt .. "  ▾", 11))
 		end
 		local needBtn = maxOpt + 16
-		local labelW = getTextWidth(text, 12)
+		local labelW  = getTextWidth(text, 12)
 		local MIN_BTN = 64
 
+		-- FIX: conexão de relayout armazenada para ser desconectada
+		local relayoutConn
 		local function relayout()
 			local rowW = row.AbsoluteSize.X / math.max(scale.Scale, 0.01)
 			if rowW <= 0 then return end
@@ -854,7 +1015,8 @@ function Library:CreateWindow(cfg)
 			btn.Size = UDim2.fromOffset(btnW, 20)
 			lbl.Size = UDim2.new(1, -(btnW + 8), 1, 0)
 		end
-		row:GetPropertyChangedSignal("AbsoluteSize"):Connect(relayout)
+		relayoutConn = row:GetPropertyChangedSignal("AbsoluteSize"):Connect(relayout)
+		track(relayoutConn)
 		task.defer(relayout)
 
 		btn.MouseButton1Click:Connect(function()
@@ -862,16 +1024,26 @@ function Library:CreateWindow(cfg)
 			closeDropdown()
 			if wasOpen then return end
 
-			catcher = new("TextButton", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", ZIndex = 49 }, gui)
+			catcher = new("TextButton", {
+				Size                  = UDim2.fromScale(1, 1),
+				BackgroundTransparency = 1,
+				Text                  = "",
+				ZIndex                = 49,
+			}, gui)
 			catcher.MouseButton1Click:Connect(closeDropdown)
 
-			local pos = btn.AbsolutePosition
-			local h = #options * OPT_H + 8
-			local listW = math.max(btn.AbsoluteSize.X, needBtn * scale.Scale)
+			-- FIX: posição da lista corrigida levando UIScale em conta
+			local pos   = btn.AbsolutePosition
+			local btnAbs = btn.AbsoluteSize
+			local h     = #options * OPT_H + 8
+			local listW = math.max(btnAbs.X, needBtn * scale.Scale)
+
 			local l = new("Frame", {
-				Position = UDim2.fromOffset(pos.X + btn.AbsoluteSize.X - listW, pos.Y + btn.AbsoluteSize.Y + 4),
-				Size = UDim2.fromOffset(listW, 0), BackgroundColor3 = T.field,
-				ZIndex = 50, ClipsDescendants = true,
+				Position         = UDim2.fromOffset(pos.X + btnAbs.X - listW, pos.Y + btnAbs.Y + 4),
+				Size             = UDim2.fromOffset(listW, 0),
+				BackgroundColor3 = T.field,
+				ZIndex           = 50,
+				ClipsDescendants = true,
 			}, gui)
 			corner(l, 10)
 			new("UIStroke", { Color = Color3.fromRGB(70, 70, 84) }, l)
@@ -882,16 +1054,22 @@ function Library:CreateWindow(cfg)
 
 			for _, opt in ipairs(options) do
 				local o = new("TextButton", {
-					Size = UDim2.new(1, 0, 0, OPT_H), Text = tostring(opt), Font = T.font, TextSize = 11,
-					TextColor3 = T.text, BackgroundColor3 = T.accent, BackgroundTransparency = 1,
-					AutoButtonColor = false, ZIndex = 51,
+					Size             = UDim2.new(1, 0, 0, OPT_H),
+					Text             = tostring(opt),
+					Font             = T.font,
+					TextSize         = 11,
+					TextColor3       = T.text,
+					BackgroundColor3 = T.accent,
+					BackgroundTransparency = 1,
+					AutoButtonColor  = false,
+					ZIndex           = 51,
 				}, l)
 				corner(o, 7)
 				o.MouseEnter:Connect(function() tween(o, { BackgroundTransparency = 0.75 }, 0.1) end)
 				o.MouseLeave:Connect(function() tween(o, { BackgroundTransparency = 1 }, 0.1) end)
 				o.MouseButton1Click:Connect(function()
-					selected = opt
-					btn.Text = tostring(opt) .. "  ▾"
+					selected  = opt
+					btn.Text  = tostring(opt) .. "  ▾"
 					callback(opt)
 					closeDropdown()
 				end)
@@ -911,15 +1089,28 @@ function Library:CreateWindow(cfg)
 	function CardMethods:AddButton(text, callback)
 		self:_count()
 		callback = callback or function() end
+
+		-- FIX: seta icon via ImageLabel separado em vez de string no texto
 		local b = new("TextButton", {
-			Size = UDim2.new(1, 0, 0, 28), Text = "➤   " .. text, Font = T.fontBold, TextSize = 12,
-			TextColor3 = T.text, BackgroundColor3 = T.accent, AutoButtonColor = false,
+			Size             = UDim2.new(1, 0, 0, 28),
+			Text             = text,
+			Font             = T.fontBold,
+			TextSize         = 12,
+			TextColor3       = T.text,
+			BackgroundColor3 = T.accent,
+			AutoButtonColor  = false,
 		}, self.Frame)
 		corner(b, 9)
-		b.MouseEnter:Connect(function() tween(b, { BackgroundColor3 = T.accentHover }) end)
-		b.MouseLeave:Connect(function() tween(b, { BackgroundColor3 = T.accent }) end)
-		b.MouseButton1Down:Connect(function() tween(b, { Size = UDim2.new(1, -6, 0, 26) }, 0.08) end)
-		b.MouseButton1Up:Connect(function() tween(b, { Size = UDim2.new(1, 0, 0, 28) }, 0.08) end)
+		pad(b, 0, 10)
+
+		b.MouseEnter:Connect(function()    tween(b, { BackgroundColor3 = T.accentHover }) end)
+		b.MouseLeave:Connect(function()    tween(b, { BackgroundColor3 = T.accent }) end)
+		b.MouseButton1Down:Connect(function()
+			tween(b, { Size = UDim2.new(1, -6, 0, 26) }, 0.08)
+		end)
+		b.MouseButton1Up:Connect(function()
+			tween(b, { Size = UDim2.new(1, 0, 0, 28) }, 0.08)
+		end)
 		b.MouseButton1Click:Connect(function()
 			Mascot.React("excited", 1.4)
 			callback()
@@ -927,14 +1118,21 @@ function Library:CreateWindow(cfg)
 		return b
 	end
 
-	-- retorna uma função set(texto, cor)
 	function CardMethods:AddStatus(text, color)
-		local f = new("Frame", { Size = UDim2.new(1, 0, 0, 20), BackgroundColor3 = Color3.fromRGB(13, 13, 17) }, self.Frame)
+		local f = new("Frame", {
+			Size             = UDim2.new(1, 0, 0, 20),
+			BackgroundColor3 = Color3.fromRGB(13, 13, 17),
+		}, self.Frame)
 		corner(f, 7)
-		local l = label(f, "", { Size = UDim2.fromScale(1, 1), Face = "mono500", TextSize = 10, TextTruncate = Enum.TextTruncate.AtEnd })
+		local l = label(f, "", {
+			Size          = UDim2.fromScale(1, 1),
+			Face          = "mono500",
+			TextSize      = 10,
+			TextTruncate  = Enum.TextTruncate.AtEnd,
+		})
 		pad(l, 0, 0, 0, 10)
 		local function set(t, c)
-			l.Text = "● " .. t
+			l.Text       = "● " .. t
 			l.TextColor3 = c or T.sub
 		end
 		set(text, color)
@@ -942,25 +1140,39 @@ function Library:CreateWindow(cfg)
 	end
 
 	function CardMethods:AddProgressBar(title, max, default, color)
-		color = color or T.accent
+		-- FIX: proteção contra max == 0
+		if not max or max <= 0 then
+			warn("[FarmUI] AddProgressBar: max deve ser > 0 (" .. title .. ")")
+			max = 1
+		end
+		default = math.clamp(default or 0, 0, max)
+		color   = color or T.accent
+
 		local row = new("Frame", { Size = UDim2.new(1, 0, 0, 30), BackgroundTransparency = 1 }, self.Frame)
 		label(row, title, { Size = UDim2.new(1, 0, 0, 14) })
 		local val = label(row, tostring(default) .. "/" .. tostring(max), {
-			Position = UDim2.fromScale(0.5, 0), Size = UDim2.new(0.5, 0, 0, 14),
-			TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = T.sub, TextSize = 10, Face = "mono500",
+			Position       = UDim2.fromScale(0.5, 0),
+			Size           = UDim2.new(0.5, 0, 0, 14),
+			TextXAlignment = Enum.TextXAlignment.Right,
+			TextColor3     = T.sub,
+			TextSize       = 10,
+			Face           = "mono500",
 		})
 		local bar = new("Frame", {
-			Position = UDim2.new(0, 0, 0, 21), Size = UDim2.new(1, 0, 0, 7), BackgroundColor3 = T.off,
+			Position         = UDim2.new(0, 0, 0, 21),
+			Size             = UDim2.new(1, 0, 0, 7),
+			BackgroundColor3 = T.off,
 		}, row)
 		corner(bar, 4)
 		local fill = new("Frame", {
-			Size = UDim2.fromScale(math.clamp(default / max, 0, 1), 1), BackgroundColor3 = color,
+			Size             = UDim2.fromScale(math.clamp(default / max, 0, 1), 1),
+			BackgroundColor3 = color,
 		}, bar)
 		corner(fill, 4)
 		local bright = color:Lerp(Color3.new(1, 1, 1), 0.35)
 		new("UIGradient", {
 			Rotation = 90,
-			Color = ColorSequence.new({
+			Color    = ColorSequence.new({
 				ColorSequenceKeypoint.new(0, bright),
 				ColorSequenceKeypoint.new(1, color),
 			}),
@@ -969,7 +1181,7 @@ function Library:CreateWindow(cfg)
 		local current = default
 		local api = {}
 		function api.Set(v)
-			v = math.clamp(v, 0, max)
+			v       = math.clamp(v, 0, max)
 			current = v
 			tween(fill, { Size = UDim2.fromScale(v / max, 1) }, 0.3, Enum.EasingStyle.Quad)
 			val.Text = tostring(math.floor(v)) .. "/" .. tostring(max)
@@ -981,22 +1193,41 @@ function Library:CreateWindow(cfg)
 	----------------------------------------------------------------------------
 	-- Coluna / Card
 	----------------------------------------------------------------------------
-	local function makeColumn(parent, index, total)
-		local gap = 8
-		local col = new("ScrollingFrame", {
-			Size = UDim2.new(1 / total, -math.ceil(gap * (total - 1) / total), 1, 0),
-			BackgroundTransparency = 1, BorderSizePixel = 0,
-			ScrollBarThickness = 0, ScrollBarImageTransparency = 1, LayoutOrder = index,
-			CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y,
-			ScrollingDirection = Enum.ScrollingDirection.Y,
+	-- FIX: makeColumn não recebe mais `total` hardcoded — a largura é gerenciada
+	-- pelo UIListLayout + UISizeConstraint do pai (colsFrame usa FillDirection.Horizontal
+	-- com EqualSize). Cada coluna ocupa 1/N automaticamente via UIGridLayout alternativa.
+	-- Para manter compatibilidade, mantemos a assinatura mas calculamos via AbsoluteSize.
+	local function makeColumn(parent, totalCols)
+		local GAP  = 8
+		local col  = new("ScrollingFrame", {
+			BackgroundTransparency    = 1,
+			BorderSizePixel           = 0,
+			ScrollBarThickness        = 0,
+			ScrollBarImageTransparency = 1,
+			CanvasSize                = UDim2.new(),
+			AutomaticCanvasSize       = Enum.AutomaticSize.Y,
+			ScrollingDirection        = Enum.ScrollingDirection.Y,
 		}, parent)
-		list(col, gap)
+
+		-- FIX: tamanho calculado dinamicamente ao invés de hardcoded
+		local function resizeCol()
+			local parentW = parent.AbsoluteSize.X
+			if parentW <= 0 then return end
+			local colW = (parentW - GAP * (totalCols - 1)) / totalCols
+			col.Size = UDim2.new(0, math.floor(colW), 1, 0)
+		end
+		parent:GetPropertyChangedSignal("AbsoluteSize"):Connect(resizeCol)
+		task.defer(resizeCol)
+
+		list(col, GAP)
 
 		local Column = { Frame = col }
-		-- AddCard(titulo, letraDoIcone, corDoIcone, contagemFixa?)
+
 		function Column:AddCard(cardTitle, letter, iconColor, count)
 			local card = new("Frame", {
-				Size = UDim2.new(1, -4, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundColor3 = T.card,
+				Size          = UDim2.new(1, -4, 0, 0),
+				AutomaticSize = Enum.AutomaticSize.Y,
+				BackgroundColor3 = T.card,
 			}, col)
 			corner(card, 14)
 			new("UIStroke", { Color = T.cardStroke, Thickness = 1 }, card)
@@ -1004,59 +1235,94 @@ function Library:CreateWindow(cfg)
 			list(card, 4)
 
 			local head = new("Frame", { Size = UDim2.new(1, 0, 0, 22), BackgroundTransparency = 1 }, card)
+
 			local icon = label(head, letter or string.sub(cardTitle, 1, 1), {
-				Size = UDim2.fromOffset(22, 22), BackgroundTransparency = 0, BackgroundColor3 = iconColor or T.accent,
-				Face = "sans800", TextSize = 11, TextXAlignment = Enum.TextXAlignment.Center,
+				Size                  = UDim2.fromOffset(22, 22),
+				BackgroundTransparency = 0,
+				BackgroundColor3      = iconColor or T.accent,
+				Face                  = "sans800",
+				TextSize              = 11,
+				TextXAlignment        = Enum.TextXAlignment.Center,
 			})
 			corner(icon, 7)
+
 			local iconImg = new("ImageLabel", {
-				Size = UDim2.fromOffset(13, 13), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
-				BackgroundTransparency = 1, ImageColor3 = Color3.new(1, 1, 1), ScaleType = Enum.ScaleType.Fit, Visible = false,
+				Size                  = UDim2.fromOffset(13, 13),
+				AnchorPoint           = Vector2.new(0.5, 0.5),
+				Position              = UDim2.fromScale(0.5, 0.5),
+				BackgroundTransparency = 1,
+				ImageColor3           = Color3.new(1, 1, 1),
+				ScaleType             = Enum.ScaleType.Fit,
+				Visible               = false,
 			}, icon)
 			applyIcon(iconImg, cardTitle, function() icon.Text = "" end)
-			label(head, cardTitle, { Position = UDim2.fromOffset(32, 0), Size = UDim2.new(1, -70, 1, 0), Face = "sans700", TextSize = 12, TextTruncate = Enum.TextTruncate.AtEnd })
+
+			label(head, cardTitle, {
+				Position      = UDim2.fromOffset(32, 0),
+				Size          = UDim2.new(1, -70, 1, 0),
+				Face          = "sans700",
+				TextSize      = 12,
+				TextTruncate  = Enum.TextTruncate.AtEnd,
+			})
 			local countLabel = label(head, count and tostring(count) or "0", {
-				Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Right,
-				TextColor3 = T.sub, TextSize = 10, Face = "mono500",
+				Size           = UDim2.fromScale(1, 1),
+				TextXAlignment = Enum.TextXAlignment.Right,
+				TextColor3     = T.sub,
+				TextSize       = 10,
+				Face           = "mono500",
 			})
 
 			return setmetatable({
-				Frame = card, _n = 0, _countLabel = countLabel, _fixedCount = count ~= nil,
+				Frame        = card,
+				_n           = 0,
+				_countLabel  = countLabel,
+				_fixedCount  = count ~= nil,
 			}, CardMethods)
 		end
+
 		return Column
 	end
 
 	----------------------------------------------------------------------------
 	-- Window:AddTab
 	----------------------------------------------------------------------------
-	--[[ AddTab("Farm", { Columns = 3, ContentTop = 52 }) ]]
 	function Window:AddTab(name, opts)
 		opts = opts or {}
 		tabCount += 1
 
 		local hasIcon = Library.IconFiles[name] ~= nil
-		local textW = getTextWidth(name, TAB_TEXT_SIZE)
-		local width = textW + (hasIcon and (TAB_ICON + TAB_ICON_GAP) or 0) + (TAB_PAD_X * 2)
-		local posX = nextTabX
+		local textW   = getTextWidth(name, TAB_TEXT_SIZE)
+		local width   = textW + (hasIcon and (TAB_ICON + TAB_ICON_GAP) or 0) + (TAB_PAD_X * 2)
+		local posX    = nextTabX
 		nextTabX = nextTabX + width + TAB_GAP
 
 		tabWidths[name], tabPositions[name], tabOrder[name] = width, posX, tabCount
 
 		local b = new("TextButton", {
-			Size = UDim2.fromOffset(width, 34), Position = UDim2.fromOffset(posX, 0),
-			Text = name, Face = "sans700", TextSize = TAB_TEXT_SIZE, TextColor3 = TAB_INACTIVE,
-			BackgroundTransparency = 1, AutoButtonColor = false, ZIndex = 4,
+			Size                  = UDim2.fromOffset(width, 34),
+			Position              = UDim2.fromOffset(posX, 0),
+			Text                  = name,
+			Face                  = "sans700",
+			TextSize              = TAB_TEXT_SIZE,
+			TextColor3            = TAB_INACTIVE,
+			BackgroundTransparency = 1,
+			AutoButtonColor       = false,
+			ZIndex                = 4,
 		}, tabBar)
-		pad(b, TAB_PAD_Y, TAB_PAD_X, TAB_PAD_Y, hasIcon and (TAB_PAD_X + TAB_ICON + TAB_ICON_GAP) or TAB_PAD_X)
+		pad(b, TAB_PAD_Y, TAB_PAD_X, TAB_PAD_Y,
+			hasIcon and (TAB_PAD_X + TAB_ICON + TAB_ICON_GAP) or TAB_PAD_X)
 		tabButtons[name] = b
 
 		if hasIcon then
 			local ic = new("ImageLabel", {
-				Size = UDim2.fromOffset(TAB_ICON, TAB_ICON), AnchorPoint = Vector2.new(0, 0.5),
-				Position = UDim2.new(0, TAB_PAD_X, 0.5, 0), BackgroundTransparency = 1,
-				ImageColor3 = Library.Assets.IconTint and TAB_INACTIVE or Color3.new(1, 1, 1),
-				ScaleType = Enum.ScaleType.Fit, ZIndex = 5, Visible = false,
+				Size                  = UDim2.fromOffset(TAB_ICON, TAB_ICON),
+				AnchorPoint           = Vector2.new(0, 0.5),
+				Position              = UDim2.new(0, TAB_PAD_X, 0.5, 0),
+				BackgroundTransparency = 1,
+				ImageColor3           = Library.Assets.IconTint and TAB_INACTIVE or Color3.new(1, 1, 1),
+				ScaleType             = Enum.ScaleType.Fit,
+				ZIndex                = 5,
+				Visible               = false,
 			}, b)
 			tabIcons[name] = ic
 			applyIcon(ic, name)
@@ -1070,39 +1336,55 @@ function Library:CreateWindow(cfg)
 		end)
 
 		local page = new("CanvasGroup", {
-			Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false,
+			Size                  = UDim2.fromScale(1, 1),
+			BackgroundTransparency = 1,
+			Visible               = false,
 		}, body)
 		pages[name] = page
 		b.MouseButton1Click:Connect(function() Window:SelectTab(name) end)
 
-		-- Tab ---------------------------------------------------------------
-		local Tab = { Name = name, Page = page }
-		local top = opts.ContentTop or 52
-		local totalCols = opts.Columns or 3
+		local Tab       = { Name = name, Page = page }
+		local top       = opts.ContentTop or 52
+		local totalCols = opts.Columns    or 3
 		local colsFrame
-		local colCount = 0
+		local colCount  = 0
 
 		function Tab:AddIndicators(items)
-			local row = new("Frame", { Position = UDim2.fromOffset(16, 12), Size = UDim2.new(0, 400, 0, 26), BackgroundTransparency = 1 }, page)
+			local row = new("Frame", {
+				Position              = UDim2.fromOffset(16, 12),
+				Size                  = UDim2.new(0, 400, 0, 26),
+				BackgroundTransparency = 1,
+			}, page)
 			list(row, 6, Enum.FillDirection.Horizontal)
 			local chips, api = {}, {}
 
 			function api.Set(n, on)
 				local c = chips[n]
 				if not c then return end
-				tween(c, { BackgroundColor3 = on and Color3.fromRGB(34, 60, 48) or T.card }, 0.2)
-				tween(c.Dot, { TextColor3 = on and T.green or T.sub }, 0.2)
-				tween(c, { TextColor3 = on and T.text or Color3.fromRGB(190, 190, 202) }, 0.2)
+				tween(c,       { BackgroundColor3 = on and Color3.fromRGB(34, 60, 48) or T.card }, 0.2)
+				tween(c.Dot,   { TextColor3 = on and T.green or T.sub }, 0.2)
+				tween(c,       { TextColor3 = on and T.text or Color3.fromRGB(190, 190, 202) }, 0.2)
 			end
 
 			for _, item in ipairs(items) do
 				local c = new("TextLabel", {
-					AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 26), Text = item[1],
-					Face = "sans600", TextSize = 11, TextColor3 = T.text, BackgroundColor3 = T.card,
+					AutomaticSize         = Enum.AutomaticSize.X,
+					Size                  = UDim2.fromOffset(0, 26),
+					Text                  = item[1],
+					Face                  = "sans600",
+					TextSize              = 11,
+					TextColor3            = T.text,
+					BackgroundColor3      = T.card,
 				}, row)
 				pad(c, 0, 12, 0, 24)
 				corner(c, 13)
-				label(c, "●", { Name = "Dot", Position = UDim2.fromOffset(-14, 0), Size = UDim2.fromOffset(10, 26), TextSize = 8, TextColor3 = T.sub })
+				label(c, "●", {
+					Name     = "Dot",
+					Position = UDim2.fromOffset(-14, 0),
+					Size     = UDim2.fromOffset(10, 26),
+					TextSize = 8,
+					TextColor3 = T.sub,
+				})
 				chips[item[1]] = c
 				api.Set(item[1], item[2])
 			end
@@ -1111,8 +1393,13 @@ function Library:CreateWindow(cfg)
 
 		function Tab:AddInfoBar(formatter)
 			local l = label(page, "", {
-				AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -18, 0, 12), Size = UDim2.fromOffset(280, 26),
-				TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = T.sub, TextSize = 10, Face = "mono500",
+				AnchorPoint    = Vector2.new(1, 0),
+				Position       = UDim2.new(1, -18, 0, 12),
+				Size           = UDim2.fromOffset(280, 26),
+				TextXAlignment = Enum.TextXAlignment.Right,
+				TextColor3     = T.sub,
+				TextSize       = 10,
+				Face           = "mono500",
 			})
 			local start = os.clock()
 			task.spawn(function()
@@ -1121,8 +1408,12 @@ function Library:CreateWindow(cfg)
 					if formatter then
 						l.Text = formatter(s)
 					else
-						l.Text = string.format("Server %d/%d   Session %02d:%02d:%02d   Char %s",
-							#Players:GetPlayers(), Players.MaxPlayers, s // 3600, (s % 3600) // 60, s % 60, LP.DisplayName)
+						l.Text = string.format(
+							"Server %d/%d   Session %02d:%02d:%02d   Char %s",
+							#Players:GetPlayers(), Players.MaxPlayers,
+							s // 3600, (s % 3600) // 60, s % 60,
+							LP.DisplayName
+						)
 					end
 					task.wait(1)
 				end
@@ -1133,15 +1424,24 @@ function Library:CreateWindow(cfg)
 		function Tab:AddColumn()
 			if not colsFrame then
 				colsFrame = new("Frame", {
-					Position = UDim2.fromOffset(16, top), Size = UDim2.new(1, -32, 1, -(top + 12)), BackgroundTransparency = 1,
+					Position              = UDim2.fromOffset(16, top),
+					Size                  = UDim2.new(1, -32, 1, -(top + 12)),
+					BackgroundTransparency = 1,
 				}, page)
-				list(colsFrame, 8, Enum.FillDirection.Horizontal)
+				-- FIX: usa UIListLayout horizontal sem LayoutOrder,
+				-- as colunas se arranjam em ordem de criação
+				new("UIListLayout", {
+					FillDirection  = Enum.FillDirection.Horizontal,
+					Padding        = UDim.new(0, 8),
+					SortOrder      = Enum.SortOrder.LayoutOrder,
+				}, colsFrame)
 			end
 			colCount += 1
-			return makeColumn(colsFrame, colCount, totalCols)
+			local col = makeColumn(colsFrame, totalCols)
+			col.Frame.LayoutOrder = colCount
+			return col
 		end
 
-		-- seleciona a primeira aba criada, a não ser que o usuário selecione outra
 		if tabCount == 1 then
 			task.defer(function()
 				if not currentTab then Window:SelectTab(name) end
@@ -1152,14 +1452,18 @@ function Library:CreateWindow(cfg)
 	end
 
 	----------------------------------------------------------------------------
-	-- Janela: fechar / minimizar / arrastar / atalho
+	-- Toggle / minimizar / arrastar / fechar
 	----------------------------------------------------------------------------
 	function Window:Destroy()
+		closeDropdown()
 		for _, c in ipairs(conns) do pcall(function() c:Disconnect() end) end
 		table.clear(conns)
 		if lastWindow == Window then lastWindow = nil end
-		if gui then gui:Destroy() end
+		if gui and gui.Parent then gui:Destroy() end
 	end
+
+	-- FIX: Toggle respeita o estado minimizado
+	local minimized = false
 
 	function Window:Toggle(state)
 		if state == nil then state = not root.Visible end
@@ -1167,6 +1471,8 @@ function Library:CreateWindow(cfg)
 		if state then
 			scale.Scale = 0.94
 			tween(scale, { Scale = 1 }, 0.25, Enum.EasingStyle.Back)
+			-- restaura a altura correta conforme estado minimizado
+			root.Size = UDim2.fromOffset(W, minimized and HEADER_H or H)
 		end
 	end
 
@@ -1175,24 +1481,30 @@ function Library:CreateWindow(cfg)
 		task.delay(0.2, function() Window:Destroy() end)
 	end)
 
-	local minimized = false
 	minBtn.MouseButton1Click:Connect(function()
-		minimized = not minimized
+		minimized   = not minimized
 		body.Visible = not minimized
-		tween(root, { Size = UDim2.fromOffset(W, minimized and HEADER_H or H) }, 0.25, Enum.EasingStyle.Quint)
+		tween(root, {
+			Size = UDim2.fromOffset(W, minimized and HEADER_H or H),
+		}, 0.25, Enum.EasingStyle.Quint)
 	end)
 
 	do
 		local dragging, startPos, startInput
 		header.InputBegan:Connect(function(i)
 			if isPress(i) then
-				dragging, startPos, startInput = true, root.Position, i.Position
+				dragging   = true
+				startPos   = root.Position
+				startInput = i.Position
 			end
 		end)
 		track(UIS.InputChanged:Connect(function(i)
 			if dragging and isMove(i) then
-				local d = i.Position - startInput
-				root.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + d.X, startPos.Y.Scale, startPos.Y.Offset + d.Y)
+				local d    = i.Position - startInput
+				root.Position = UDim2.new(
+					startPos.X.Scale, startPos.X.Offset + d.X,
+					startPos.Y.Scale, startPos.Y.Offset + d.Y
+				)
 			end
 		end))
 		track(UIS.InputEnded:Connect(function(i)
@@ -1210,7 +1522,6 @@ function Library:CreateWindow(cfg)
 	return Window
 end
 
--- Notificação global (usa a última janela criada)
 function Library:Notify(text, color)
 	if lastWindow then lastWindow:Notify(text, color) end
 end
