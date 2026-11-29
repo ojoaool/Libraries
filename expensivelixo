@@ -1982,7 +1982,7 @@ local function createRipple(parent, color)
 	r.Parent = parent
 	corner(r, 999)
 	local maxSize = math.max(parent.AbsoluteSize.X, parent.AbsoluteSize.Y) * 2.5
-	tw(r, 0.65, {Size = UDim2.new(0, maxSize, 0, maxSize))
+	tw(r, 0.65, {Size = UDim2.new(0, maxSize, 0, maxSize)}, Enum.EasingStyle.Quart)
 	task.delay(0.7, function()
 		if r and r.Parent then r:Destroy() end
 	end)
