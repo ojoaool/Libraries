@@ -2826,7 +2826,7 @@ function StatusTiles.new(parentGroup)
 end
 
 -- Cria o painel de tiles dentro de um grupo existente (gContent)
-function StatusTiles:Create(gContent, opts)
+function StatusTiles:Create(opts)
 	opts = opts or {}
 
 	local frame = Instance.new("Frame")
@@ -8704,7 +8704,7 @@ end
 -- Helper rápido: cria um painel de status tiles dentro de um grupo
 function W:CreateStatusTiles(gContent, opts)
     local st = StatusTiles.new(gContent)
-    st:Create(gContent, opts)
+    st:Create(opts)
     return st
 end
 
