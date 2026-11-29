@@ -8338,7 +8338,27 @@ end
 		return ANIM_ENABLED
 	end
 
-	return W
+	-- Registra os módulos na API do hub (W) para uso nos scripts do jogo
+W.ItemPicker = ItemPicker
+W.StatusTiles = StatusTiles
+
+-- Helper rápido: abre um picker com itens pré-definidos
+function W:OpenItemPicker(items, onSelect)
+    local picker = ItemPicker.new(items)
+    picker:Open(self and self._screenGui or game:GetService("CoreGui"), onSelect)
+    return picker
+end
+
+-- Helper rápido: cria um painel de status tiles dentro de um grupo
+function W:CreateStatusTiles(gContent, opts)
+    local st = StatusTiles.new()
+    st:Create(gContent, opts)
+    return st
+end
+
+
+
+return W
 end
 
 
@@ -8692,24 +8712,6 @@ function StatusTiles:Update(values)
 end
 
 
-end
-
--- Registra os módulos na API do hub (W) para uso nos scripts do jogo
-W.ItemPicker = ItemPicker
-W.StatusTiles = StatusTiles
-
--- Helper rápido: abre um picker com itens pré-definidos
-function W:OpenItemPicker(items, onSelect)
-    local picker = ItemPicker.new(items)
-    picker:Open(self and self._screenGui or game:GetService("CoreGui"), onSelect)
-    return picker
-end
-
--- Helper rápido: cria um painel de status tiles dentro de um grupo
-function W:CreateStatusTiles(gContent, opts)
-    local st = StatusTiles.new()
-    st:Create(gContent, opts)
-    return st
 end
 
 return Library
