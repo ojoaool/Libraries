@@ -2847,7 +2847,7 @@ function StatusTiles:Create(opts)
 	inner.ZIndex = 10
 	inner.Parent = frame
 	local list = uiList(inner, 0, Enum.FillDirection.Horizontal, Enum.HorizontalAlignment.Left, Enum.VerticalAlignment.Center)
-	list.Padding = UDim.new(0, 8)
+	list.Padding = UDim2.new(0, 8, 0, 8)
 
 	-- Flex: cada tile ocupa o mesmo espaço, com wrap em até 2 colunas
 	local grid = Instance.new("UIGridLayout")
@@ -5689,7 +5689,7 @@ end
 				strokeInst(vL, C.Border, 1, 0.5)
 
 				local vLPad = Instance.new("UIPadding")
-				vLPad.PaddingLeft = UDim.new(0, 8)
+				vLPad.PaddingLeft = UDim2.new(0, 8, 0, 8)
 				vLPad.PaddingRight = UDim.new(0, 24)
 				vLPad.Parent = vL
 
