@@ -2852,7 +2852,7 @@ function StatusTiles:Create(opts)
 	-- Flex: cada tile ocupa o mesmo espaço, com wrap em até 2 colunas
 	local grid = Instance.new("UIGridLayout")
 	grid.CellSize = UDim2.new(0.5, -4, 0, math.floor(24 * SC))
-	grid.CellPadding = UDim.new(0, 8)
+	grid.CellPadding = UDim2.new(0, 8, 0, 8)
 	grid.FillDirection = Enum.FillDirection.Horizontal
 	grid.SortOrder = Enum.SortOrder.LayoutOrder
 	grid.Parent = inner
