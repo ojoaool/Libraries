@@ -5689,7 +5689,7 @@ end
 				strokeInst(vL, C.Border, 1, 0.5)
 
 				local vLPad = Instance.new("UIPadding")
-				vLPad.PaddingLeft = UDim2.new(0, 8, 0, 8)
+				vLPad.PaddingLeft = UDim.new(0, 8)
 				vLPad.PaddingRight = UDim.new(0, 24)
 				vLPad.Parent = vL
 
