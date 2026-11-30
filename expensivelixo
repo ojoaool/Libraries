@@ -200,7 +200,7 @@ end
 local function uiGrid(parent, cellSizeX, cellSizeY, gap, fillDir)
 	local g = Instance.new("UIGridLayout")
 	g.CellSize = UDim2.new(0, cellSizeX or 200, 0, cellSizeY or 80)
-	g.CellPadding = UDim2.new(0)
+	g.CellPadding = UDim2.new(0, gap or 8, 0, gap or 8)
 	g.FillDirection = fillDir or Enum.FillDirection.Horizontal
 	g.SortOrder = Enum.SortOrder.LayoutOrder
 	g.FillDirectionMaxCells = 2
@@ -1803,7 +1803,7 @@ local function createIconImage(parent, iconName, size, color, zIdx)
 		fallback.Font = Enum.Font.GothamBold
 		fallback.TextSize = (size or 16) - 2
 		fallback.Text = TextIcons[iconName] or TextIcons.circle
-		fallback.TextColor3 = color or Color3.new(1)
+		fallback.TextColor3 = color or Color3.new(1, 1, 1)
 		fallback.ZIndex = zIdx or 10
 		fallback.Parent = parent
 		return fallback
@@ -1813,7 +1813,7 @@ local function createIconImage(parent, iconName, size, color, zIdx)
 	img.BackgroundTransparency = 1
 	img.Size = UDim2.new(0, size or 16, 0, size or 16)
 	img.Image = assetId
-	img.ImageColor3 = color or Color3.new(1)
+	img.ImageColor3 = color or Color3.new(1, 1, 1)
 	img.ScaleType = Enum.ScaleType.Fit
 	img.ZIndex = zIdx or 10
 	img.Parent = parent
@@ -1924,7 +1924,7 @@ local function addClayShadow(parent, cr)
 	shadow.AnchorPoint = Vector2.new(0.5, 0.5)
 	shadow.BackgroundTransparency = 1
 	shadow.Position = UDim2.new(0.5, 3, 0.5, 3)
-	shadow.Size = UDim2.new(1)
+	shadow.Size = UDim2.new(1, 12, 1, 12)
 	shadow.ZIndex = parent.ZIndex - 1
 	shadow.Image = "rbxassetid://6014261993"
 	shadow.ImageColor3 = C.ClayShadow
@@ -1938,7 +1938,7 @@ local function addClayShadow(parent, cr)
 	shadow2.AnchorPoint = Vector2.new(0.5, 0.5)
 	shadow2.BackgroundTransparency = 1
 	shadow2.Position = UDim2.new(0.5, 5, 0.5, 6)
-	shadow2.Size = UDim2.new(1)
+	shadow2.Size = UDim2.new(1, 28, 1, 28)
 	shadow2.ZIndex = parent.ZIndex - 2
 	shadow2.Image = "rbxassetid://6014261993"
 	shadow2.ImageColor3 = C.ClayShadowDeep
@@ -1956,7 +1956,7 @@ local function addClayHighlight(parent)
 	highlight.BackgroundColor3 = C.ClayHighlight
 	highlight.BackgroundTransparency = 0.82
 	highlight.Size = UDim2.new(1, 0, 0, 1)
-	highlight.Position = UDim2.new(0)
+	highlight.Position = UDim2.new(0, 0, 0, 0)
 	highlight.ZIndex = parent.ZIndex + 1
 	highlight.Parent = parent
 	corner(highlight, 16)
@@ -1977,12 +1977,12 @@ local function createRipple(parent, color)
 	r.BackgroundTransparency = 0.55
 	r.AnchorPoint = Vector2.new(0.5, 0.5)
 	r.Position = UDim2.new(0.5, 0, 0.5, 0)
-	r.Size = UDim2.new(0)
+	r.Size = UDim2.new(0, 0, 0, 0)
 	r.ZIndex = 9
 	r.Parent = parent
 	corner(r, 999)
 	local maxSize = math.max(parent.AbsoluteSize.X, parent.AbsoluteSize.Y) * 2.5
-	tw(r, 0.65, {Size = UDim2.new(0, maxSize, 0, maxSize)}, Enum.EasingStyle.Quart)
+	tw(r, 0.65, {Size = UDim2.new(0, maxSize, 0, maxSize), BackgroundTransparency = 1}, Enum.EasingStyle.Quart)
 	task.delay(0.7, function()
 		if r and r.Parent then r:Destroy() end
 	end)
@@ -2008,13 +2008,14 @@ local function makeDrag(frame, handle)
 		if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
 			local delta = input.Position - dragStart
 			frame.Position = UDim2.new(
-				frameStart.X.Scale, frameStart.X.Offset + delta.X, frameStart.Y.Scale, frameStart.Y.Offset + delta.Y
+				frameStart.X.Scale, frameStart.X.Offset + delta.X,
+				frameStart.Y.Scale, frameStart.Y.Offset + delta.Y
 			)
 		end
 	end)
 end
 
-local function springAnimate(obj)
+local function springAnimate(obj, prop, target, stiffness, damping, mass)
 	if not obj or not obj.Parent then return end
 	if not ANIM_ENABLED then
 		pcall(function() obj[prop] = target end)
@@ -2029,7 +2030,8 @@ local function springAnimate(obj)
 		local t = sp:Update(dt)
 		if typeof(startVal) == "UDim2" then
 			obj[prop] = UDim2.new(
-				lerp(startVal.X.Scale, target.X.Scale, t), lerp(startVal.X.Offset),
+				lerp(startVal.X.Scale, target.X.Scale, t),
+				lerp(startVal.X.Offset, target.X.Offset, t),
 				lerp(startVal.Y.Scale, target.Y.Scale, t),
 				lerp(startVal.Y.Offset, target.Y.Offset, t)
 			)
@@ -2062,7 +2064,8 @@ local function springBounce(obj, prop, target, overshoot)
 		local t = sp:Update(dt)
 		if typeof(startVal) == "UDim2" then
 			obj[prop] = UDim2.new(
-				lerp(startVal.X.Scale, target.X.Scale, t), lerp(startVal.X.Offset),
+				lerp(startVal.X.Scale, target.X.Scale, t),
+				lerp(startVal.X.Offset, target.X.Offset, t),
 				lerp(startVal.Y.Scale, target.Y.Scale, t),
 				lerp(startVal.Y.Offset, target.Y.Offset, t)
 			)
@@ -2087,8 +2090,9 @@ local function addHoverLift(frame, liftPx)
 		lifting = true
 		origPos = origPos or frame.Position
 		springAnimate(frame, "Position", UDim2.new(
-			origPos.X.Scale, origPos.X.Offset, origPos.Y.Scale, origPos.Y.Offset - liftPx
-			))
+			origPos.X.Scale, origPos.X.Offset,
+			origPos.Y.Scale, origPos.Y.Offset - liftPx
+			), 300, 20, 0.8)
 		playSound(Sounds.hover, 0.04, 1.35)
 	end)
 	frame.MouseLeave:Connect(function()
@@ -2122,7 +2126,8 @@ local function addMagneticHover(frame, strength)
 					local dx = (mPos.X - centerX) / absSize.X * strength
 					local dy = (mPos.Y - centerY) / absSize.Y * strength
 					frame.Position = UDim2.new(
-						origPos.X.Scale, origPos.X.Offset + dx, origPos.Y.Scale, origPos.Y.Offset + dy
+						origPos.X.Scale, origPos.X.Offset + dx,
+						origPos.Y.Scale, origPos.Y.Offset + dy
 					)
 				end
 				return true
@@ -2132,7 +2137,7 @@ local function addMagneticHover(frame, strength)
 	frame.MouseLeave:Connect(function()
 		tracking = false
 		if origPos and frame and frame.Parent then
-			springAnimate(frame)
+			springAnimate(frame, "Position", origPos, 320, 22, 0.8)
 		end
 	end)
 end
@@ -2150,7 +2155,7 @@ local function staggerIn(container)
 		ch.Position = UDim2.new(orig.X.Scale, orig.X.Offset + 22, orig.Y.Scale, orig.Y.Offset + 18)
 		local origTr = ch.BackgroundTransparency
 		if ch:IsA("Frame") or ch:IsA("TextButton") or ch:IsA("ScrollingFrame") then
-			ch.BackgroundTransparency = math.min(origTr + 0.6)
+			ch.BackgroundTransparency = math.min(origTr + 0.6, 1)
 		end
 		task.delay(i * 0.05, function()
 			if not ch or not ch.Parent then return end
@@ -2169,7 +2174,7 @@ local function createOrb(parent, size, color, posX, posY, zindex, transparency)
 	orb.BackgroundColor3 = color
 	orb.BackgroundTransparency = transparency or 0.55
 	orb.Position = UDim2.new(posX, 0, posY, 0)
-	orb.Size = UDim2.new(0)
+	orb.Size = UDim2.new(0, size, 0, size)
 	orb.ZIndex = zindex or 1
 	orb.Parent = parent
 	corner(orb, math.floor(size / 2))
@@ -2180,7 +2185,7 @@ local function createOrb(parent, size, color, posX, posY, zindex, transparency)
 	glow1.BackgroundColor3 = color
 	glow1.BackgroundTransparency = (transparency or 0.55) + 0.15
 	glow1.Position = UDim2.new(0.5, 0, 0.5, 0)
-	glow1.Size = UDim2.new(1), 1, math.floor(size * 0.5))
+	glow1.Size = UDim2.new(1, math.floor(size * 0.5), 1, math.floor(size * 0.5))
 	glow1.ZIndex = (zindex or 1) - 1
 	glow1.Parent = orb
 	corner(glow1, math.floor(size * 0.75))
@@ -2191,7 +2196,7 @@ local function createOrb(parent, size, color, posX, posY, zindex, transparency)
 	glow2.BackgroundColor3 = color
 	glow2.BackgroundTransparency = (transparency or 0.55) + 0.25
 	glow2.Position = UDim2.new(0.5, 0, 0.5, 0)
-	glow2.Size = UDim2.new(1), 1, math.floor(size * 1.0))
+	glow2.Size = UDim2.new(1, math.floor(size * 1.0), 1, math.floor(size * 1.0))
 	glow2.ZIndex = (zindex or 1) - 1
 	glow2.Parent = orb
 	corner(glow2, math.floor(size))
@@ -2215,7 +2220,7 @@ local function addShimmer(parent, color, rad)
 	noHit(shimmer)
 	shimmer.BackgroundColor3 = color or C.Accent
 	shimmer.Size = UDim2.new(1, 0, 1, rad)
-	shimmer.Position = UDim2.new(0)
+	shimmer.Position = UDim2.new(0, 0, 0, 0)
 	shimmer.ZIndex = parent.ZIndex + 1
 	shimmer.Parent = parent
 	corner(shimmer, rad)
@@ -2599,358 +2604,6 @@ if _G.__ExpensiveHub_Cleanup then
 	pcall(_G.__ExpensiveHub_Cleanup)
 end
 
--- ============================ MÓDULOS NOVOS ============================
--- ItemPicker (item picker com seleção + contador de quantidade)
-local ItemPicker
-do
--- ItemPicker: seleção de itens com contador de quantidade
-ItemPicker = {}
-ItemPicker.__index = ItemPicker
-
-function ItemPicker.new(items)
-	local self = setmetatable({}, ItemPicker)
-	self.items = items or {}
-	self.selectedItem = nil
-	self.selectedCount = 1
-	self.onSelect = nil
-	return self
-end
-
-function ItemPicker:AddItem(name, assetId, countMax)
-	table.insert(self.items, {
-		name = name,
-		assetId = assetId,
-		count = 1,
-		maxCount = countMax or 999
-	})
-	return self
-end
-
-function ItemPicker:SetSelection(itemIndex, count)
-	if itemIndex and itemIndex >= 1 and itemIndex <= #self.items then
-		self.selectedItem = self.items[itemIndex]
-		self.selectedCount = math.clamp(count, 1, self.selectedItem.maxCount or 999)
-		if self.onSelect then
-			self.onSelect(self.selectedItem, self.selectedCount)
-		end
-	end
-	return self
-end
-
-function ItemPicker:Open(parentGui, callback)
-	self.onSelect = callback
-
-	-- Cria overlay escuro
-	local overlay = Instance.new("Frame")
-	overlay.BackgroundColor3 = Color3.new(0, 0, 0)
-	overlay.BackgroundTransparency = 0.5
-	overlay.Size = UDim2.new(1, 0, 1, 0)
-	overlay.ZIndex = 200
-	overlay.Parent = parentGui
-
-	-- Cria frame do picker
-	local pickerFrame = Instance.new("Frame")
-	pickerFrame.AnchorPoint = Vector2.new(0.5)
-	pickerFrame.BackgroundColor3 = C.BG
-	pickerFrame.BackgroundTransparency = 0.1
-	pickerFrame.Position = UDim2.new(0.5, 0, 0.5, 0)
-	pickerFrame.Size = UDim2.new(0)
-	pickerFrame.ZIndex = 201
-	pickerFrame.Parent = overlay
-
-	-- Título
-	local title = Instance.new("TextLabel")
-	title.BackgroundTransparency = 1
-	title.Size = UDim2.new(1, 0, 0, 40 * SC)
-	title.Font = Enum.Font.GothamBold
-	title.TextSize = math.floor(14 * SC)
-	title.Text = "Selecionar Item"
-	title.TextColor3 = C.Text
-	title.ZIndex = 202
-	title.Parent = pickerFrame
-
-	-- Lista de itens
-	local itemList = Instance.new("ScrollingFrame")
-	itemList.BackgroundTransparency = 1
-	itemList.Size = UDim2.new(1)
-	itemList.Position = UDim2.new(0, 10, 0, 40)
-	itemList.CanvasSize = UDim2.new(0, 0, 0, 0)
-	itemList.ZIndex = 202
-	itemList.Parent = pickerFrame
-
-	local layout = Instance.new("UIListLayout")
-	layout.Padding = UDim.new(0)
-	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Parent = itemList
-
-	-- Prepara os itens
-	for i, item in ipairs(self.items) do
-		local itemEntry = Instance.new("Frame")
-		itemEntry.Size = UDim2.new(1, 0, 0, 40 * SC)
-		itemEntry.BackgroundTransparency = 0.1
-		itemEntry.ZIndex = 203
-
-		-- Ícone
-		local icon = Instance.new("ImageLabel")
-		icon.Size = UDim2.new(0)
-		icon.Position = UDim2.new(0, 4, 0.5, -12)
-		icon.AnchorPoint = Vector2.new(0)
-		icon.BackgroundTransparency = 1
-		icon.Image = (item.assetId and "rbxassetid://" .. tostring(item.assetId)) or ""
-		icon.ZIndex = 204
-		icon.Parent = itemEntry
-
-		-- Nome
-		local nameLabel = Instance.new("TextLabel")
-		nameLabel.Size = UDim2.new(1, -30, 0, 20 * SC)
-		nameLabel.Position = UDim2.new(0)
-		nameLabel.BackgroundTransparency = 1
-		nameLabel.Font = Enum.Font.GothamMedium
-		nameLabel.TextSize = math.floor(11 * SC)
-		nameLabel.Text = item.name
-		nameLabel.TextColor3 = C.Text
-		nameLabel.ZIndex = 204
-		nameLabel.Parent = itemEntry
-
-		-- Contador
-		local countLabel = Instance.new("TextLabel")
-		countLabel.Size = UDim2.new(0, 40, 0, 20 * SC)
-		countLabel.Position = UDim2.new(1)
-		countLabel.BackgroundTransparency = 1
-		countLabel.Font = Enum.Font.GothamMedium
-		countLabel.TextSize = math.floor(11 * SC)
-		countLabel.Text = tostring(item.count)
-		countLabel.TextColor3 = C.Sub
-		countLabel.ZIndex = 204
-		countLabel.Parent = itemEntry
-
-		-- Botões de ajuste
-		local minusBtn = Instance.new("TextButton")
-		minusBtn.Size = UDim2.new(0, 20, 0, 24)
-		minusBtn.Position = UDim2.new(0)
-		minusBtn.AnchorPoint = Vector2.new(0, 0.5)
-		minusBtn.BackgroundTransparency = 1
-		minusBtn.Font = Enum.Font.GothamBold
-		minusBtn.TextSize = math.floor(11 * SC)
-		minusBtn.TextColor3 = C.Sub
-		minusBtn.Text = "-"
-		minusBtn.ZIndex = 205
-		minusBtn.Parent = itemEntry
-
-		local plusBtn = Instance.new("TextButton")
-		plusBtn.Size = UDim2.new(0, 20, 0, 24)
-		plusBtn.Position = UDim2.new(1)
-		plusBtn.AnchorPoint = Vector2.new(1, 0.5)
-		plusBtn.BackgroundTransparency = 1
-		plusBtn.Font = Enum.Font.GothamBold
-		plusBtn.TextSize = math.floor(11 * SC)
-		plusBtn.TextColor3 = C.Sub
-		plusBtn.Text = "+"
-		plusBtn.ZIndex = 205
-		plusBtn.Parent = itemEntry
-
-		itemEntry.Parent = itemList
-	end
-
-	-- Botão OK
-	local okBtn = Instance.new("TextButton")
-	okBtn.Size = UDim2.new(0, 80, 0, 30 * SC)
-	okBtn.Position = UDim2.new(0.5)
-	okBtn.AnchorPoint = Vector2.new(0.5, 0.5)
-	okBtn.BackgroundColor3 = C.Ok
-	okBtn.Text = "OK"
-	okBtn.Font = Enum.Font.GothamBold
-	okBtn.TextSize = math.floor(12 * SC)
-	okBtn.TextColor3 = Color3.new(1, 1, 1)
-	okBtn.ZIndex = 206
-	okBtn.Parent = pickerFrame
-
-	-- Botão Cancelar
-	local cancelBtn = Instance.new("TextButton")
-	cancelBtn.Size = UDim2.new(0, 80, 0, 30 * SC)
-	cancelBtn.Position = UDim2.new(0.5)
-	cancelBtn.AnchorPoint = Vector2.new(0.5, 0.5)
-	cancelBtn.BackgroundColor3 = C.Surface
-	cancelBtn.Text = "Cancelar"
-	cancelBtn.Font = Enum.Font.GothamBold
-	cancelBtn.TextSize = math.floor(12 * SC)
-	cancelBtn.TextColor3 = C.Sub
-	cancelBtn.ZIndex = 206
-	cancelBtn.Parent = pickerFrame
-
-	-- Fechamento
-	local closePicker = function()
-		overlay:Destroy()
-		self.onSelect = nil
-	end
-
-	cancelBtn.MouseButton1Click:Connect(closePicker)
-	okBtn.MouseButton1Click:Connect(function()
-		closePicker()
-	end)
-
-	-- Tecla ESC para fechar
-	local escConn
-	escConn = UserInputService.InputBegan:Connect(function(input)
-		if input.KeyCode == Enum.KeyCode.Escape then
-			closePicker()
-			escConn:Disconnect()
-		end
-	end)
-
-	-- Animação de entrada
-	tw(pickerFrame, 0.3, {Position = UDim2.new(0.5, 0, 0.5, 0)})
-end
-
-
-end
-
--- StatusTiles (painel de tiles compactos tipo "Status")
-local StatusTiles
-do
--- StatusTiles: painel de tiles compactos tipo "Status" (Plan, Runs, W1-L0, Wave...)
-StatusTiles = {}
-StatusTiles.__index = StatusTiles
-
-function StatusTiles.new(parentGroup)
-	local self = setmetatable({}, StatusTiles)
-	self.parentGroup = parentGroup
-	self.tiles = {}
-	self.container = nil
-	return self
-end
-
--- Cria o painel de tiles dentro de um grupo existente (gContent)
-function StatusTiles:Create(opts)
-	opts = opts or {}
-
-	local frame = Instance.new("Frame")
-	frame.BackgroundColor3 = C.SurfaceAlt
-	frame.BackgroundTransparency = 0.12
-	frame.Size = UDim2.new(1, 0, 0, math.floor(56 * SC))
-	frame.LayoutOrder = self.parentGroup.NextOrder and self.parentGroup.NextOrder() or 0
-	frame.ZIndex = 9
-	frame.Parent = gContent
-	corner(frame)
-	strokeInst(frame, C.Border, 1, 0.5)
-	addClayShadow(frame, 12)
-
-	local inner = Instance.new("Frame")
-	inner.BackgroundTransparency = 1
-	inner.Position = UDim2.new(0, 14, 0, 0)
-	inner.Size = UDim2.new(1))
-	inner.ZIndex = 10
-	inner.Parent = frame
-	local list = uiList(inner, 0, Enum.FillDirection.Horizontal, Enum.HorizontalAlignment.Left, Enum.VerticalAlignment.Center)
-	list.Padding = UDim.new(0, 8)
-
-	-- Flex: cada tile ocupa o mesmo espaço, com wrap em até 2 colunas
-	local grid = Instance.new("UIGridLayout")
-	grid.CellSize = UDim2.new(0.5, -4, 0, math.floor(24 * SC))
-	grid.CellPadding = UDim2.new(0)
-	grid.FillDirection = Enum.FillDirection.Horizontal
-	grid.SortOrder = Enum.SortOrder.LayoutOrder
-	grid.Parent = inner
-
-	-- AJUSTE: recomeça automaticamente quando o conteúdo muda para manter o layout correto
-	grid:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-		frame.Size = UDim2.new(1, 0, 0, math.ceil(grid.AbsoluteContentSize.Y / 2) * (math.floor(24 * SC) + 8) + 8)
-	end)
-
-	self.container = inner
-	self.frame = frame
-	return self
-end
-
--- Adiciona um tile (ex.: "Plan")
-function StatusTiles:AddTile(label, value, color, iconName)
-	if not self.container then return end
-
-	local tile = Instance.new("Frame")
-	tile.BackgroundColor3 = C.Surface
-	tile.BackgroundTransparency = 0.3
-	tile.Size = UDim2.new(0.5, -4, 0, math.floor(24 * SC))
-	tile.ZIndex = 11
-	tile.Parent = self.container
-	corner(tile)
-
-	local iconLabel = nil
-	if iconName then
-		iconLabel = Instance.new("TextLabel")
-		iconLabel.BackgroundTransparency = 1
-		iconLabel.Size = UDim2.new(0, 14, 1, 0)
-		iconLabel.Font = Enum.Font.GothamBold
-		iconLabel.TextSize = math.floor(10 * SC)
-		iconLabel.Text = getIcon(iconName) or TextIcons.circle
-		iconLabel.TextColor3 = color or C.Accent
-		iconLabel.ZIndex = 12
-		iconLabel.Parent = tile
-	end
-
-	local nameL = Instance.new("TextLabel")
-	nameL.BackgroundTransparency = 1
-	nameL.Position = UDim2.new(0)
-	nameL.Size = UDim2.new(0.5, -16, 0, math.floor(12 * SC))
-	nameL.Font = Enum.Font.GothamMedium
-	nameL.TextSize = math.floor(10 * SC)
-	nameL.Text = label
-	nameL.TextColor3 = C.Sub
-	nameL.TextXAlignment = Enum.TextXAlignment.Left
-	nameL.ZIndex = 12
-	nameL.Parent = tile
-
-	local valL = Instance.new("TextLabel")
-	valL.BackgroundTransparency = 1
-	valL.AnchorPoint = Vector2.new(1)
-	valL.Position = UDim2.new(1, -4, 0, 0)
-	valL.Size = UDim2.new(0.5))
-	valL.Font = Enum.Font.GothamBold
-	valL.TextSize = math.floor(10 * SC)
-	valL.Text = tostring(value)
-	valL.TextColor3 = color or C.Text
-	valL.TextXAlignment = Enum.TextXAlignment.Right
-	valL.ZIndex = 12
-	valL.Parent = tile
-
-	local tileData = {
-		frame = tile,
-		nameLabel = nameL,
-		valueLabel = valL,
-		iconLabel = iconLabel,
-		label = label,
-		value = tostring(value),
-		color = color or C.Text,
-	}
-
-	table.insert(self.tiles, tileData)
-
-	return tileData
-end
-
--- Atualiza o valor de um tile existente
-function StatusTiles:SetValue(label, value)
-	for _, tile in ipairs(self.tiles) do
-		if tile.label == label then
-			tile.value = tostring(value)
-			tile.valueLabel.Text = tostring(value)
-			return tile
-		end
-	end
-	return nil
-end
-
--- Atualiza múltiplos valores de uma vez
-function StatusTiles:Update(values)
-	for label, value in pairs(values) do
-		self:SetValue(label, value)
-	end
-	return self
-end
-
-
-end
-
-
 function Library:CreateWindow(cfg)
 	cfg = cfg or {}
 	local title = cfg.Title or "Angel Ware"
@@ -3020,11 +2673,11 @@ function Library:CreateWindow(cfg)
 	main.AnchorPoint = Vector2.new(0.5, 0.5)
 	main.BackgroundColor3 = C.BG
 	main.Position = UDim2.new(0.5, 0, 0.5, 0)
-	main.Size = introOn and UDim2.new(0) or UDim2.new(0, WW, 0, WH)
+	main.Size = introOn and UDim2.new(0, 0, 0, 0) or UDim2.new(0, WW, 0, WH)
 	main.GroupTransparency = introOn and 1 or 0
 	main.ClipsDescendants = true
 	main.Parent = screenGui
-	corner(main)
+	corner(main, 22)
 
 	for i = 1, 4 do
 		local sh = Instance.new("ImageLabel")
@@ -3032,7 +2685,7 @@ function Library:CreateWindow(cfg)
 		sh.AnchorPoint = Vector2.new(0.5, 0.5)
 		sh.BackgroundTransparency = 1
 		sh.Position = UDim2.new(0.5, i * 1.5, 0.5, i * 2.5)
-		sh.Size = UDim2.new(1)
+		sh.Size = UDim2.new(1, 45 + i * 22, 1, 45 + i * 22)
 		sh.ZIndex = -1
 		sh.Image = "rbxassetid://6014261993"
 		sh.ImageColor3 = C.ClayShadow
@@ -3048,7 +2701,7 @@ function Library:CreateWindow(cfg)
 		hl.AnchorPoint = Vector2.new(0.5, 0.5)
 		hl.BackgroundTransparency = 1
 		hl.Position = UDim2.new(0.5, -i * 1.5, 0.5, -i * 1.5)
-		hl.Size = UDim2.new(1)
+		hl.Size = UDim2.new(1, 20 + i * 12, 1, 20 + i * 12)
 		hl.ZIndex = -1
 		hl.Image = "rbxassetid://6014261993"
 		hl.ImageColor3 = C.ClayHighlight
@@ -3068,7 +2721,7 @@ function Library:CreateWindow(cfg)
 
 	local bgGradient = Instance.new("UIGradient")
 	bgGradient.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0),
+		ColorSequenceKeypoint.new(0, C.GradA),
 		ColorSequenceKeypoint.new(0.3, lerpColor(C.GradA, C.GradB, 0.6)),
 		ColorSequenceKeypoint.new(0.6, C.GradB),
 		ColorSequenceKeypoint.new(0.8, C.GradC),
@@ -3106,7 +2759,8 @@ function Library:CreateWindow(cfg)
 		local COL_COUNT = 8
 		local matrixLabels = {}
 
-		for col = 1) / COL_COUNT
+		for col = 1, COL_COUNT do
+			local colX = (col - 0.5) / COL_COUNT
 			local speed = 18 + math.random() * 25
 			local ROW_COUNT = 3 + math.random(0, 2)
 			local spacing = 1.0 / ROW_COUNT
@@ -3118,7 +2772,7 @@ function Library:CreateWindow(cfg)
 				lbl.AnchorPoint = Vector2.new(0.5, 0.5)
 				local startY = -0.15 + (row - 1) * spacing + math.random() * 0.05
 				lbl.Position = UDim2.new(colX, 0, startY, 0)
-				lbl.Size = UDim2.new(0)
+				lbl.Size = UDim2.new(0, 90, 0, 24)
 				lbl.Font = Enum.Font.GothamBlack
 				local fSize = math.floor((10 + math.random() * 6) * SC)
 				lbl.TextSize = fSize
@@ -3142,7 +2796,7 @@ function Library:CreateWindow(cfg)
 		bigEH.BackgroundTransparency = 1
 		bigEH.AnchorPoint = Vector2.new(0.5, 0.5)
 		bigEH.Position = UDim2.new(0.5, 0, 0.5, 0)
-		bigEH.Size = UDim2.new(1)
+		bigEH.Size = UDim2.new(1, 0, 0.5, 0)
 		bigEH.Font = Enum.Font.GothamBlack
 		bigEH.TextSize = math.floor(140 * SC)
 		bigEH.Text = ""
@@ -3175,7 +2829,7 @@ function Library:CreateWindow(cfg)
 		local auroraContainer = Instance.new("Frame")
 		noHit(auroraContainer)
 		auroraContainer.BackgroundTransparency = 1
-		auroraContainer.Size = UDim2.new(1)
+		auroraContainer.Size = UDim2.new(1, 0, 1, 0)
 		auroraContainer.ZIndex = 1
 		auroraContainer.ClipsDescendants = true
 		auroraContainer.Visible = false
@@ -3201,7 +2855,7 @@ function Library:CreateWindow(cfg)
 			band.BackgroundTransparency = cfg.alpha
 			band.AnchorPoint = Vector2.new(0.5, 0.5)
 			band.Position = UDim2.new(cfg.pos[1], 0, cfg.pos[2], 0)
-			band.Size = UDim2.new(cfg.size[1])
+			band.Size = UDim2.new(cfg.size[1], 0, cfg.size[2], 0)
 			band.Rotation = cfg.rot
 			band.ZIndex = 1
 			band.Parent = auroraContainer
@@ -3223,7 +2877,7 @@ function Library:CreateWindow(cfg)
 			depth.BackgroundTransparency = 0.3 + i * 0.1
 			depth.AnchorPoint = Vector2.new(0.5, 0.5)
 			depth.Position = UDim2.new(0.5 + (i == 1 and 0.05 or -0.1), 0, 0.4 + i * 0.15, 0)
-			depth.Size = UDim2.new(1.6)
+			depth.Size = UDim2.new(1.6, 0, 0.5, 0)
 			depth.Rotation = -4 + i * 8
 			depth.ZIndex = 1
 			depth.Parent = auroraContainer
@@ -3239,7 +2893,7 @@ function Library:CreateWindow(cfg)
 			streak.BackgroundTransparency = 0.88
 			streak.AnchorPoint = Vector2.new(0.5, 0.5)
 			streak.Position = UDim2.new(0.5, 0, 0.1 + (i - 1) * 0.15, 0)
-			streak.Size = UDim2.new(2.5) * 2) * SC))
+			streak.Size = UDim2.new(2.5, 0, 0, math.floor((1 + math.random() * 2) * SC))
 			streak.Rotation = -12 + (i - 1) * 4
 			streak.ZIndex = 2
 			streak.Parent = auroraContainer
@@ -3268,14 +2922,17 @@ function Library:CreateWindow(cfg)
 			for i, b in ipairs(auroraBands) do
 				b.frame.Rotation = b.cfg.rot + math.sin(t * (0.3 + i * 0.1)) * 3
 				b.frame.Position = UDim2.new(
-					b.cfg.pos[1] + math.sin(t * (0.2 + i * 0.05)) * 0.03 - auroraParX * (0.8 + i * 0.3), 0, b.cfg.pos[2] + math.cos(t * (0.25 + i * 0.08)) * 0.02 - auroraParY * (0.6 + i * 0.2), 0
+					b.cfg.pos[1] + math.sin(t * (0.2 + i * 0.05)) * 0.03 - auroraParX * (0.8 + i * 0.3),
+					0,
+					b.cfg.pos[2] + math.cos(t * (0.25 + i * 0.08)) * 0.02 - auroraParY * (0.6 + i * 0.2),
+					0
 				)
 				b.frame.BackgroundTransparency = b.cfg.alpha + math.sin(t * (0.4 + i * 0.15)) * 0.05
-				b.grad.Offset = Vector2.new(math.sin(t * (0.12 + i * 0.03)) * 0.15)
+				b.grad.Offset = Vector2.new(math.sin(t * (0.12 + i * 0.03)) * 0.15, 0)
 			end
 			for _, s in ipairs(streaks) do
 				s.frame.Position = UDim2.new(0.5 + math.sin(t * s.speed + s.phase) * 0.02, 0, s.baseY + math.cos(t * s.speed * 0.7 + s.phase) * 0.01, 0)
-				s.grad.Offset = Vector2.new(math.sin(t * 0.1 + s.phase) * 0.2)
+				s.grad.Offset = Vector2.new(math.sin(t * 0.1 + s.phase) * 0.2, 0)
 			end
 			return true
 		end)
@@ -3296,7 +2953,11 @@ function Library:CreateWindow(cfg)
 		local gridDots = {}
 		local GRID_COLS = 8
 		local GRID_ROWS = 5
-		local gridColors = {C.Accent) / GRID_COLS
+		local gridColors = {C.Accent, C.Purple, C.Peach, C.Lilac, C.SkyBlue, C.ElecBlue, C.Mint}
+
+		for row = 1, GRID_ROWS do
+			for col = 1, GRID_COLS do
+				local px = (col - 0.5) / GRID_COLS
 				local py = (row - 0.5) / GRID_ROWS
 				local dotS = math.floor((2 + math.random() * 2) * SC)
 				local dot = Instance.new("Frame")
@@ -3305,7 +2966,7 @@ function Library:CreateWindow(cfg)
 				dot.BackgroundColor3 = gridColors[math.random(1, #gridColors)]
 				dot.BackgroundTransparency = 0.88
 				dot.Position = UDim2.new(px, 0, py, 0)
-				dot.Size = UDim2.new(0)
+				dot.Size = UDim2.new(0, dotS, 0, dotS)
 				dot.ZIndex = 2
 				dot.Parent = gridContainer
 				corner(dot, math.floor(dotS / 2))
@@ -3325,7 +2986,7 @@ function Library:CreateWindow(cfg)
 			line.BackgroundTransparency = 0.94
 			line.AnchorPoint = Vector2.new(0.5, 0.5)
 			line.Position = UDim2.new(0.5, 0, i / 6, 0)
-			line.Size = UDim2.new(1.2)
+			line.Size = UDim2.new(1.2, 0, 0, 1)
 			line.Rotation = -3 + math.random() * 6
 			line.ZIndex = 1
 			line.Parent = gridContainer
@@ -3364,7 +3025,7 @@ function Library:CreateWindow(cfg)
 		local wavesContainer = Instance.new("Frame")
 		noHit(wavesContainer)
 		wavesContainer.BackgroundTransparency = 1
-		wavesContainer.Size = UDim2.new(1)
+		wavesContainer.Size = UDim2.new(1, 0, 1, 0)
 		wavesContainer.ZIndex = 1
 		wavesContainer.ClipsDescendants = true
 		wavesContainer.Visible = false
@@ -3379,7 +3040,7 @@ function Library:CreateWindow(cfg)
 			wave.BackgroundTransparency = 0.12 + i * 0.03
 			wave.AnchorPoint = Vector2.new(0.5, 0)
 			wave.Position = UDim2.new(0.5, 0, 0, TOPBAR_H + (i - 1) * 12)
-			wave.Size = UDim2.new(1.3 - i * 0.05)
+			wave.Size = UDim2.new(1.3 - i * 0.05, 0, 0.35 - i * 0.05, 0)
 			wave.Rotation = -2 + (i - 1) * 2
 			wave.ZIndex = 1
 			wave.Parent = wavesContainer
@@ -3401,7 +3062,7 @@ function Library:CreateWindow(cfg)
 			dark.BackgroundTransparency = 0.25 + i * 0.15
 			dark.AnchorPoint = Vector2.new(0.5, 0)
 			dark.Position = UDim2.new(0.5 + (i == 1 and 0.05 or -0.1), 0, 0.25 + i * 0.15, 0)
-			dark.Size = UDim2.new(1.5)
+			dark.Size = UDim2.new(1.5, 0, 0.6 - i * 0.05, 0)
 			dark.Rotation = -4 + i * 9
 			dark.ZIndex = 1
 			dark.Parent = wavesContainer
@@ -3415,9 +3076,11 @@ function Library:CreateWindow(cfg)
 			for i, w in ipairs(waveFrames) do
 				w.frame.Rotation = w.baseRot + math.sin(t * (0.5 + i * 0.1)) * 2.5
 				w.frame.Position = UDim2.new(
-					0.5 + math.sin(t * (0.3 + i * 0.08)) * 0.02, 0, 0, w.baseY + math.cos(t * (0.4 + i * 0.06)) * 4
+					0.5 + math.sin(t * (0.3 + i * 0.08)) * 0.02,
+					0, 0,
+					w.baseY + math.cos(t * (0.4 + i * 0.06)) * 4
 				)
-				w.grad.Offset = Vector2.new(math.sin(t * (0.2 + i * 0.05)) * 0.1)
+				w.grad.Offset = Vector2.new(math.sin(t * (0.2 + i * 0.05)) * 0.1, 0)
 			end
 			return true
 		end)
@@ -3436,19 +3099,21 @@ function Library:CreateWindow(cfg)
 		particleContainer.Parent = bgMaster
 
 		local particles = {}
-		local pColors = {C.Accent)
+		local pColors = {C.Accent, C.Purple, C.ElecBlue, C.Mint, C.Lilac, C.SkyBlue, C.Peach, C.Lavender}
+		for i = 1, 20 do
+			local p = Instance.new("Frame")
 			noHit(p)
 			p.AnchorPoint = Vector2.new(0.5, 0.5)
 			p.BackgroundColor3 = pColors[math.random(1, #pColors)]
 			local sz = math.floor((2 + math.random() * 6) * SC)
 			p.Size = UDim2.new(0, sz, 0, sz)
 			p.BackgroundTransparency = 0.82 + math.random() * 0.12
-			local px = math.random(5) / 100
+			local px = math.random(5, 95) / 100
 			local py = math.random(5, 95) / 100
 			p.Position = UDim2.new(px, 0, py, 0)
 			p.ZIndex = 1
 			p.Parent = particleContainer
-			corner(p))
+			corner(p, math.floor(sz / 2))
 			particles[#particles + 1] = {
 				frame = p,
 				bx = px, by = py,
@@ -3478,7 +3143,10 @@ function Library:CreateWindow(cfg)
 				local wobbleX = math.sin(t * p.speed + p.phase) * 0.008
 				local wobbleY = math.cos(t * p.speed * 0.7 + p.phase) * 0.005
 				p.frame.Position = UDim2.new(
-					p.bx + wobbleX - pParX * (0.5 + (i % 5) * 0.2), 0, p.by + wobbleY - pParY * (0.3 + (i % 4) * 0.15), 0
+					p.bx + wobbleX - pParX * (0.5 + (i % 5) * 0.2),
+					0,
+					p.by + wobbleY - pParY * (0.3 + (i % 4) * 0.15),
+					0
 				)
 				p.frame.BackgroundTransparency = p.baseTr + math.sin(t * (0.5 + i * 0.08)) * 0.06
 			end
@@ -3490,7 +3158,7 @@ function Library:CreateWindow(cfg)
 
 	function W:SetBackground(name)
 		name = name or "matrix"
-		for k) do
+		for k, container in pairs(bgPresets) do
 			container.Visible = (k == name)
 		end
 		activeBG = name
@@ -3518,11 +3186,11 @@ if introOn then
 
     local termBox = Instance.new("Frame")
     noHit(termBox)
-    termBox.AnchorPoint = Vector2.new(0.5)
+    termBox.AnchorPoint = Vector2.new(0.5, 0.5)
     termBox.BackgroundColor3 = C.BGAlt
     termBox.BackgroundTransparency = 0.15
     termBox.Position = UDim2.new(0.5, 0, 0.46, 0)
-    termBox.Size = UDim2.new(0), 0, math.floor(150 * SC))
+    termBox.Size = UDim2.new(0, math.floor(420 * SC), 0, math.floor(150 * SC))
     termBox.ZIndex = 101
     termBox.Parent = intro
     corner(termBox, 10)
@@ -3536,7 +3204,7 @@ if introOn then
     termTop.Size = UDim2.new(1, 0, 0, math.floor(22 * SC))
     termTop.ZIndex = 102
     termTop.Parent = termBox
-    corner(termTop)
+    corner(termTop, 10)
     local termDotColors = {
         Color3.fromRGB(210, 80, 80),   -- vermelho
         Color3.fromRGB(210, 180, 70),  -- amarelo
@@ -3548,7 +3216,7 @@ if introOn then
         dot.AnchorPoint = Vector2.new(0, 0.5)
         dot.BackgroundColor3 = termDotColors[i]
         dot.Position = UDim2.new(0, 10 + (i - 1) * 12, 0.5, 0)
-        dot.Size = UDim2.new(0), 0, math.floor(6 * SC))
+        dot.Size = UDim2.new(0, math.floor(6 * SC), 0, math.floor(6 * SC))
         dot.ZIndex = 103
         dot.Parent = termTop
         corner(dot, 99)
@@ -3558,7 +3226,7 @@ if introOn then
     noHit(termLabel)
     termLabel.BackgroundTransparency = 1
     termLabel.Position = UDim2.new(0, 14, 0, math.floor(30 * SC))
-    termLabel.Size = UDim2.new(1))
+    termLabel.Size = UDim2.new(1, -28, 1, -math.floor(40 * SC))
     termLabel.Font = Enum.Font.Code
     termLabel.TextSize = math.floor(13 * SC)
     termLabel.Text = ""
@@ -3616,7 +3284,7 @@ end
 	task.spawn(function()
 		if introOn then task.wait(3.7) end
 		if blurEnabled then showBlur() end
-		tw(main, 0.6, {Size = UDim2.new(0, WW, 0, WH))
+		tw(main, 0.6, {Size = UDim2.new(0, WW, 0, WH), GroupTransparency = 0}, Enum.EasingStyle.Back)
 		playSound(Sounds.expand, 0.15, 0.9)
 	end)
 
@@ -3625,7 +3293,7 @@ end
 	topbar.BackgroundColor3 = C.TopbarBG
 	topbar.BackgroundTransparency = 0
 	topbar.Position = UDim2.new(0, 0, 0, 0)
-	topbar.Size = UDim2.new(1)
+	topbar.Size = UDim2.new(1, 0, 0, TOPBAR_H)
 	topbar.ZIndex = 30
 	topbar.BorderSizePixel = 0
 	topbar.Parent = main
@@ -3639,7 +3307,7 @@ end
 	topbarOverlay.Parent = topbar
 	local tbGrad = Instance.new("UIGradient")
 	tbGrad.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0)),
+		ColorSequenceKeypoint.new(0, lerpColor(C.PurpleSub, C.BG, 0.7)),
 		ColorSequenceKeypoint.new(0.5, C.BG),
 		ColorSequenceKeypoint.new(1, lerpColor(C.AccentSub, C.BG, 0.6)),
 	})
@@ -3650,7 +3318,7 @@ end
 	topbarBotLine.BackgroundColor3 = C.Border
 	topbarBotLine.BackgroundTransparency = 0.5
 	topbarBotLine.Position = UDim2.new(0, 0, 1, -1)
-	topbarBotLine.Size = UDim2.new(1)
+	topbarBotLine.Size = UDim2.new(1, 0, 0, 1)
 	topbarBotLine.ZIndex = 31
 	topbarBotLine.Parent = topbar
 
@@ -3659,7 +3327,7 @@ end
 	logoIcon.BackgroundTransparency = 1
 	logoIcon.AnchorPoint = Vector2.new(0.5, 0.5)
 	logoIcon.Position = UDim2.new(0.5, 0, 0.5, 0)
-	logoIcon.Size = UDim2.new(0), 0, math.floor(26 * SC))
+	logoIcon.Size = UDim2.new(0, math.floor(26 * SC), 0, math.floor(26 * SC))
 	logoIcon.Image = "rbxassetid://72226288561084"
 	logoIcon.ImageColor3 = C.Accent
 	logoIcon.ScaleType = Enum.ScaleType.Fit
@@ -3671,7 +3339,7 @@ end
 	noHit(logoText)
 	logoText.BackgroundTransparency = 1
 	logoText.Position = UDim2.new(0, 46, 0, 0)
-	logoText.Size = UDim2.new(0)
+	logoText.Size = UDim2.new(0, 220, 1, 0)
 	logoText.Font = Enum.Font.GothamBlack
 	logoText.TextSize = FONT_TITLE
 	logoText.RichText = true
@@ -3687,7 +3355,7 @@ end
 
 	task.spawn(function()
 		if introOn then task.wait(4.0) else task.wait(0.8) end
-		tw(logoIcon, 0.5, {Rotation = 720, Position = UDim2.new(0, 27, 0.5, 0)})
+		tw(logoIcon, 0.5, {Rotation = 720, Position = UDim2.new(0, 27, 0.5, 0)}, Enum.EasingStyle.Quint)
 		task.wait(0.4)
 		tw(logoIcon, 0.3, {Rotation = 0}, Enum.EasingStyle.Back)
 		tw(logoText, 0.5, {TextTransparency = 0}, Enum.EasingStyle.Quint)
@@ -3699,7 +3367,7 @@ end
 	searchContainer.BackgroundColor3 = C.Surface
 	searchContainer.BackgroundTransparency = 0.3
 	searchContainer.Position = UDim2.new(0.5, 20, 0.5, 0)
-	searchContainer.Size = UDim2.new(0), 0, math.floor(30 * SC))
+	searchContainer.Size = UDim2.new(0, math.floor(240 * SC), 0, math.floor(30 * SC))
 	searchContainer.ZIndex = 33
 	searchContainer.Parent = topbar
 	corner(searchContainer, 12)
@@ -3709,7 +3377,7 @@ end
 	noHit(searchIcon)
 	searchIcon.BackgroundTransparency = 1
 	searchIcon.Position = UDim2.new(0, 10, 0, 0)
-	searchIcon.Size = UDim2.new(0)
+	searchIcon.Size = UDim2.new(0, 20, 1, 0)
 	searchIcon.Font = Enum.Font.GothamBold
 	searchIcon.TextSize = math.floor(14 * SC)
 	searchIcon.Text = ""
@@ -3719,7 +3387,7 @@ end
 	searchImgIcon.BackgroundTransparency = 1
 	searchImgIcon.AnchorPoint = Vector2.new(0.5, 0.5)
 	searchImgIcon.Position = UDim2.new(0.5, 0, 0.5, 0)
-	searchImgIcon.Size = UDim2.new(0), 0, math.floor(14 * SC))
+	searchImgIcon.Size = UDim2.new(0, math.floor(14 * SC), 0, math.floor(14 * SC))
 	searchImgIcon.Image = getIconAsset("search") or ""
 	searchImgIcon.ImageColor3 = C.Dim
 	searchImgIcon.ScaleType = Enum.ScaleType.Fit
@@ -3731,7 +3399,7 @@ end
 	local searchBox = Instance.new("TextBox")
 	searchBox.BackgroundTransparency = 1
 	searchBox.Position = UDim2.new(0, 30, 0, 0)
-	searchBox.Size = UDim2.new(1)
+	searchBox.Size = UDim2.new(1, -70, 1, 0)
 	searchBox.Font = Enum.Font.GothamMedium
 	searchBox.TextSize = math.floor(11 * SC)
 	searchBox.Text = ""
@@ -3749,7 +3417,7 @@ end
 	searchKbd.BackgroundColor3 = C.BGAlt
 	searchKbd.BackgroundTransparency = 0.4
 	searchKbd.Position = UDim2.new(1, -6, 0.5, 0)
-	searchKbd.Size = UDim2.new(0)
+	searchKbd.Size = UDim2.new(0, 36, 0, 18)
 	searchKbd.Font = Enum.Font.GothamBold
 	searchKbd.TextSize = math.floor(8 * SC)
 	searchKbd.Text = "Ctrl K"
@@ -3764,7 +3432,7 @@ end
 		btn.BackgroundTransparency = 1
 		btn.BackgroundColor3 = hoverColor
 		btn.Position = UDim2.new(1, posX, 0.5, 0)
-		btn.Size = UDim2.new(0)
+		btn.Size = UDim2.new(0, 34, 0, 34)
 		btn.Text = symbol
 		btn.Font = Enum.Font.GothamBold
 		btn.TextSize = symbol == "\xC3\x97" and 22 or 16
@@ -3795,7 +3463,8 @@ end
 		hideBlur()
 		tw(main, 0.35, {
 			GroupTransparency = 1,
-			Size = UDim2.new(0, WW * 0.92, 0, WH * 0.92))
+			Size = UDim2.new(0, WW * 0.92, 0, WH * 0.92),
+		}, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
 		task.delay(0.38, function()
 			main.Visible = false
 		end)
@@ -3808,7 +3477,8 @@ end
 		playSound(Sounds.expand, 0.12, 0.95)
 		tw(main, 0.5, {
 			GroupTransparency = 0,
-			Size = UDim2.new(0, WW, 0, WH))
+			Size = UDim2.new(0, WW, 0, WH),
+		}, Enum.EasingStyle.Back)
 	end
 
 	createCtrlBtn("\xC3\x97", -14, C.Err, hideWindow)
@@ -3829,7 +3499,7 @@ end
 		mobileBtn.BackgroundColor3 = C.Surface
 		mobileBtn.BackgroundTransparency = 0.1
 		mobileBtn.Position = UDim2.new(0, 12, 1, -12)
-		mobileBtn.Size = UDim2.new(0)
+		mobileBtn.Size = UDim2.new(0, 48, 0, 48)
 		mobileBtn.Text = ""
 		mobileBtn.Font = Enum.Font.GothamBold
 		mobileBtn.TextSize = 22
@@ -3846,7 +3516,7 @@ end
 		mobileIcon.BackgroundTransparency = 1
 		mobileIcon.AnchorPoint = Vector2.new(0.5, 0.5)
 		mobileIcon.Position = UDim2.new(0.5, 0, 0.5, 0)
-		mobileIcon.Size = UDim2.new(0)
+		mobileIcon.Size = UDim2.new(0, 26, 0, 26)
 		mobileIcon.Image = "rbxassetid://72226288561084"
 		mobileIcon.ImageColor3 = C.Accent
 		mobileIcon.ScaleType = Enum.ScaleType.Fit
@@ -3875,14 +3545,15 @@ end
 				local delta = input.Position - mobileDragStart
 				if delta.Magnitude > 15 then
 					mobileBtn.Position = UDim2.new(
-						mobileBtnStart.X.Scale, mobileBtnStart.X.Offset + delta.X, mobileBtnStart.Y.Scale, mobileBtnStart.Y.Offset + delta.Y
+						mobileBtnStart.X.Scale, mobileBtnStart.X.Offset + delta.X,
+						mobileBtnStart.Y.Scale, mobileBtnStart.Y.Offset + delta.Y
 					)
 				end
 			end
 		end)
 
 		mobileBtn.MouseButton1Click:Connect(function()
-			playSound(Sounds.click)
+			playSound(Sounds.click, 0.12, 1.0)
 			createRipple(mobileBtn, C.Accent)
 			if W.Visible then
 				hideWindow()
@@ -3907,7 +3578,7 @@ end
 	sidebar.BackgroundColor3 = C.SidebarBG
 	sidebar.BackgroundTransparency = 0.03
 	sidebar.Position = UDim2.new(0, 0, 0, TOPBAR_H)
-	sidebar.Size = UDim2.new(0)
+	sidebar.Size = UDim2.new(0, SIDEBAR_W, 1, -TOPBAR_H - FOOTER_H)
 	sidebar.ZIndex = 25
 	sidebar.BorderSizePixel = 0
 	sidebar.ClipsDescendants = true
@@ -3926,19 +3597,19 @@ end
 	sideRightLine.BackgroundColor3 = C.Border
 	sideRightLine.BackgroundTransparency = 0.5
 	sideRightLine.Position = UDim2.new(1, -1, 0, 0)
-	sideRightLine.Size = UDim2.new(0)
+	sideRightLine.Size = UDim2.new(0, 1, 1, 0)
 	sideRightLine.ZIndex = 26
 	sideRightLine.Parent = sidebar
 
 	local sideScroll = Instance.new("ScrollingFrame")
 	sideScroll.BackgroundTransparency = 1
 	sideScroll.Size = UDim2.new(1, 0, 1, -math.floor(56 * SC))
-	sideScroll.Position = UDim2.new(0))
+	sideScroll.Position = UDim2.new(0, 0, 0, math.floor(56 * SC))
 	sideScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
 	sideScroll.ScrollBarThickness = 0
 	sideScroll.ZIndex = 26
 	sideScroll.Parent = sidebar
-	pad(sideScroll)
+	pad(sideScroll, 6, 12, 0, 0)
 
 	local sideLayout = uiList(sideScroll, 7, Enum.FillDirection.Vertical, Enum.HorizontalAlignment.Center, Enum.VerticalAlignment.Top)
 	sideLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
@@ -3947,7 +3618,7 @@ end
 				-- AbsoluteContentSize is in scaled px; divide by UIScale so CanvasSize (local
 				-- space) stays correct when UI Scale < 100% — otherwise the canvas shrinks
 				-- below the content and the bottom tabs become unreachable.
-				sideScroll.CanvasSize = UDim2.new(0, 0, 0, sideLayout.AbsoluteContentSize.Y / math.max(uiScaleObj.Scale) + 24)
+				sideScroll.CanvasSize = UDim2.new(0, 0, 0, sideLayout.AbsoluteContentSize.Y / math.max(uiScaleObj.Scale, 0.01) + 24)
 			end
 		end)
 	end)
@@ -3956,7 +3627,7 @@ end
 	noHit(playerInfoFrame)
 	playerInfoFrame.BackgroundTransparency = 1
 	playerInfoFrame.Size = UDim2.new(1, 0, 0, math.floor(50 * SC))
-	playerInfoFrame.Position = UDim2.new(0)
+	playerInfoFrame.Position = UDim2.new(0, 0, 0, 4)
 	playerInfoFrame.ZIndex = 27
 	playerInfoFrame.Parent = sidebar
 
@@ -3966,7 +3637,7 @@ end
 	playerAvatar.BackgroundColor3 = C.AccentSub
 	playerAvatar.BackgroundTransparency = 0.4
 	playerAvatar.Position = UDim2.new(0, math.floor(SIDEBAR_W / 2), 0.5, 0)
-	playerAvatar.Size = UDim2.new(0), 0, math.floor(32 * SC))
+	playerAvatar.Size = UDim2.new(0, math.floor(32 * SC), 0, math.floor(32 * SC))
 	playerAvatar.ZIndex = 28
 	playerAvatar.Parent = playerInfoFrame
 	corner(playerAvatar, math.floor(16 * SC))
@@ -3979,7 +3650,7 @@ end
 	noHit(playerNameLabel)
 	playerNameLabel.BackgroundTransparency = 1
 	playerNameLabel.Position = UDim2.new(0, math.floor(SIDEBAR_W / 2) + math.floor(22 * SC), 0, 6)
-	playerNameLabel.Size = UDim2.new(1) - math.floor(28 * SC), 0, math.floor(18 * SC))
+	playerNameLabel.Size = UDim2.new(1, -math.floor(SIDEBAR_W / 2) - math.floor(28 * SC), 0, math.floor(18 * SC))
 	playerNameLabel.Font = Enum.Font.GothamBold
 	playerNameLabel.TextSize = math.floor(11 * SC)
 	playerNameLabel.Text = Player.DisplayName
@@ -3995,7 +3666,7 @@ end
 	noHit(playerIdLabel)
 	playerIdLabel.BackgroundTransparency = 1
 	playerIdLabel.Position = UDim2.new(0, math.floor(SIDEBAR_W / 2) + math.floor(22 * SC), 0, math.floor(24 * SC))
-	playerIdLabel.Size = UDim2.new(1) - math.floor(28 * SC), 0, math.floor(14 * SC))
+	playerIdLabel.Size = UDim2.new(1, -math.floor(SIDEBAR_W / 2) - math.floor(28 * SC), 0, math.floor(14 * SC))
 	playerIdLabel.Font = Enum.Font.GothamMedium
 	playerIdLabel.TextSize = math.floor(9 * SC)
 	playerIdLabel.Text = "ID: " .. tostring(Player.UserId)
@@ -4014,7 +3685,7 @@ end
 	content.BackgroundTransparency = 1
 	content.ClipsDescendants = true
 	content.Position = UDim2.new(0, SIDEBAR_W, 0, TOPBAR_H)
-	content.Size = UDim2.new(1)
+	content.Size = UDim2.new(1, -SIDEBAR_W, 1, -TOPBAR_H - FOOTER_H)
 	content.ZIndex = 5
 	content.Parent = main
 
@@ -4035,7 +3706,7 @@ end
 		local dir = Enum.EasingDirection.Out
 		local info = TweenInfo.new(dur, style, dir)
 		_sidebarTweens[#_sidebarTweens+1] = TweenService:Create(sidebar, info, {Size = UDim2.new(0, SIDEBAR_EXP, 1, -TOPBAR_H - FOOTER_H)})
-		_sidebarTweens[#_sidebarTweens+1] = TweenService:Create(content)})
+		_sidebarTweens[#_sidebarTweens+1] = TweenService:Create(content, info, {Position = UDim2.new(0, SIDEBAR_EXP, 0, TOPBAR_H)})
 		for _, t in ipairs(_sidebarTweens) do t:Play() end
 		for _, info2 in ipairs(_allSideLabels) do
 			if info2.label and info2.label.Parent then
@@ -4061,7 +3732,7 @@ end
 		local dir = Enum.EasingDirection.Out
 		local info = TweenInfo.new(dur, style, dir)
 		_sidebarTweens[#_sidebarTweens+1] = TweenService:Create(sidebar, info, {Size = UDim2.new(0, SIDEBAR_W, 1, -TOPBAR_H - FOOTER_H)})
-		_sidebarTweens[#_sidebarTweens+1] = TweenService:Create(content)})
+		_sidebarTweens[#_sidebarTweens+1] = TweenService:Create(content, info, {Position = UDim2.new(0, SIDEBAR_W, 0, TOPBAR_H)})
 		for _, t in ipairs(_sidebarTweens) do t:Play() end
 		for _, info2 in ipairs(_allSideLabels) do
 			if info2.label and info2.label.Parent then
@@ -4095,7 +3766,7 @@ end
 	footer.BackgroundColor3 = C.FooterBG
 	footer.BackgroundTransparency = 0.08
 	footer.Position = UDim2.new(0, 0, 1, -FOOTER_H)
-	footer.Size = UDim2.new(1)
+	footer.Size = UDim2.new(1, 0, 0, FOOTER_H)
 	footer.ZIndex = 30
 	footer.BorderSizePixel = 0
 	footer.Parent = main
@@ -4110,7 +3781,7 @@ end
 
 	local footerGrad = Instance.new("UIGradient")
 	footerGrad.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0)),
+		ColorSequenceKeypoint.new(0, lerpColor(C.FooterBG, C.BG, 0.3)),
 		ColorSequenceKeypoint.new(1, C.FooterBG),
 	})
 	footerGrad.Parent = footer
@@ -4119,7 +3790,7 @@ end
 	noHit(fpsLabel)
 	fpsLabel.BackgroundTransparency = 1
 	fpsLabel.Position = UDim2.new(0, 14, 0, 0)
-	fpsLabel.Size = UDim2.new(0)
+	fpsLabel.Size = UDim2.new(0, 100, 1, 0)
 	fpsLabel.Font = Enum.Font.GothamBold
 	fpsLabel.TextSize = FONT_FOOTER
 	fpsLabel.Text = "FPS: --"
@@ -4132,7 +3803,7 @@ end
 	noHit(pingLabel)
 	pingLabel.BackgroundTransparency = 1
 	pingLabel.Position = UDim2.new(0, 120, 0, 0)
-	pingLabel.Size = UDim2.new(0)
+	pingLabel.Size = UDim2.new(0, 110, 1, 0)
 	pingLabel.Font = Enum.Font.GothamBold
 	pingLabel.TextSize = FONT_FOOTER
 	pingLabel.Text = "Ping: --ms"
@@ -4146,7 +3817,7 @@ end
 	timeLabel.AnchorPoint = Vector2.new(1, 0)
 	timeLabel.BackgroundTransparency = 1
 	timeLabel.Position = UDim2.new(1, -14, 0, 0)
-	timeLabel.Size = UDim2.new(0)
+	timeLabel.Size = UDim2.new(0, 120, 1, 0)
 	timeLabel.Font = Enum.Font.GothamBold
 	timeLabel.TextSize = FONT_FOOTER
 	timeLabel.Text = "00:00:00"
@@ -4160,7 +3831,7 @@ end
 	versionFooter.AnchorPoint = Vector2.new(0.5, 0)
 	versionFooter.BackgroundTransparency = 1
 	versionFooter.Position = UDim2.new(0.5, 0, 0, 0)
-	versionFooter.Size = UDim2.new(0)
+	versionFooter.Size = UDim2.new(0, 200, 1, 0)
 	versionFooter.Font = Enum.Font.GothamBold
 	versionFooter.TextSize = FONT_FOOTER
 	versionFooter.Text = title
@@ -4225,7 +3896,7 @@ end
 	activeOverlay.BackgroundColor3 = C.BG
 	activeOverlay.BackgroundTransparency = 0.06
 	activeOverlay.Position = UDim2.new(1, -10, 0, 54)
-	activeOverlay.Size = UDim2.new(0)
+	activeOverlay.Size = UDim2.new(0, ACTIVE_W, 0, 0)
 	activeOverlay.AutomaticSize = Enum.AutomaticSize.Y
 	activeOverlay.ZIndex = 45
 	activeOverlay.Visible = false
@@ -4246,10 +3917,10 @@ end
 
 	local activeStatusDot = Instance.new("Frame")
 	noHit(activeStatusDot)
-	activeStatusDot.AnchorPoint = Vector2.new(0)
+	activeStatusDot.AnchorPoint = Vector2.new(0, 0.5)
 	activeStatusDot.BackgroundColor3 = C.Accent
 	activeStatusDot.Position = UDim2.new(0, 10, 0.5, 0)
-	activeStatusDot.Size = UDim2.new(0), 0, math.floor(6 * SC))
+	activeStatusDot.Size = UDim2.new(0, math.floor(6 * SC), 0, math.floor(6 * SC))
 	activeStatusDot.ZIndex = 48
 	activeStatusDot.Parent = activeHeader
 	corner(activeStatusDot, 99)
@@ -4258,7 +3929,7 @@ end
 	noHit(activeTitle)
 	activeTitle.BackgroundTransparency = 1
 	activeTitle.Position = UDim2.new(0, math.floor(22 * SC), 0, 0)
-	activeTitle.Size = UDim2.new(0.7)
+	activeTitle.Size = UDim2.new(0.7, 0, 1, 0)
 	activeTitle.Font = Enum.Font.GothamBold
 	activeTitle.TextSize = math.floor(11 * SC)
 	activeTitle.Text = "Active"
@@ -4274,7 +3945,7 @@ end
 	activeCountBadge.BackgroundColor3 = C.Accent
 	activeCountBadge.BackgroundTransparency = 0.4
 	activeCountBadge.Position = UDim2.new(1, -8, 0.5, 0)
-	activeCountBadge.Size = UDim2.new(0), 0, math.floor(16 * SC))
+	activeCountBadge.Size = UDim2.new(0, math.floor(22 * SC), 0, math.floor(16 * SC))
 	activeCountBadge.ZIndex = 48
 	activeCountBadge.Parent = activeHeader
 	corner(activeCountBadge, 8)
@@ -4289,7 +3960,7 @@ end
 	activeCountLabel.TextColor3 = C.Text
 	activeCountLabel.ZIndex = 49
 	activeCountLabel.Parent = activeCountBadge
-	strokeInst(activeCountBadge)
+	strokeInst(activeCountBadge, C.Accent, 1, 0.35)
 
 	-- Hairline under the header separates title/count from the feature list.
 	local headerDivider = Instance.new("Frame")
@@ -4297,7 +3968,7 @@ end
 	headerDivider.BackgroundColor3 = C.Border
 	headerDivider.BackgroundTransparency = 0.35
 	headerDivider.Position = UDim2.new(0, 10, 0, ACTIVE_HEADER_H - 1)
-	headerDivider.Size = UDim2.new(1)
+	headerDivider.Size = UDim2.new(1, -20, 0, 1)
 	headerDivider.ZIndex = 47
 	headerDivider.Parent = activeOverlay
 	local hdGrad = Instance.new("UIGradient")
@@ -4313,7 +3984,7 @@ end
 	noHit(activeListFrame)
 	activeListFrame.BackgroundTransparency = 1
 	activeListFrame.Position = UDim2.new(0, 0, 0, ACTIVE_HEADER_H + 2)
-	activeListFrame.Size = UDim2.new(1)
+	activeListFrame.Size = UDim2.new(1, 0, 0, 0)
 	activeListFrame.AutomaticSize = Enum.AutomaticSize.Y
 	activeListFrame.CanvasSize = UDim2.new(0, 0, 0, 0)
 	activeListFrame.AutomaticCanvasSize = Enum.AutomaticSize.Y
@@ -4322,7 +3993,7 @@ end
 	activeListFrame.ScrollBarImageColor3 = C.Border
 	activeListFrame.ZIndex = 46
 	activeListFrame.Parent = activeOverlay
-	pad(activeListFrame)
+	pad(activeListFrame, 2, 4, 4, 4)
 	uiList(activeListFrame, 2, Enum.FillDirection.Vertical)
 
 	local activeFeatureLabels = {}
@@ -4346,7 +4017,7 @@ end
 		activeCountLabel.Text = tostring(activeCount)
 		if activeCount ~= prevActiveCount then
 			springBounce(activeCountBadge, "Size",
-				UDim2.new(0, math.floor(22 * SC), 0, math.floor(16 * SC)))
+				UDim2.new(0, math.floor(22 * SC), 0, math.floor(16 * SC)), 1.1)
 			prevActiveCount = activeCount
 		end
 
@@ -4356,7 +4027,7 @@ end
 		local maxH = ACTIVE_ITEM_H * math.min(#sortedNames, ACTIVE_MAX_VISIBLE) + 12
 		activeListFrame.Size = UDim2.new(1, 0, 0, maxH)
 
-		for i) do
+		for i, name in ipairs(sortedNames) do
 			local item = Instance.new("Frame")
 			noHit(item)
 			item.BackgroundColor3 = C.ActiveItemBG
@@ -4365,7 +4036,7 @@ end
 			item.LayoutOrder = i
 			item.ZIndex = 47
 			item.Parent = activeListFrame
-			corner(item)
+			corner(item, 6)
 
 			-- Slim accent edge reads cleaner than a floating dot and gives each row a spine.
 			local edge = Instance.new("Frame")
@@ -4374,7 +4045,7 @@ end
 			edge.BackgroundColor3 = C.Accent
 			edge.BackgroundTransparency = 1
 			edge.Position = UDim2.new(0, 5, 0.5, 0)
-			edge.Size = UDim2.new(0), 0, math.floor(ACTIVE_ITEM_H * 0.5))
+			edge.Size = UDim2.new(0, math.floor(2 * SC), 0, math.floor(ACTIVE_ITEM_H * 0.5))
 			edge.ZIndex = 49
 			edge.Parent = item
 			corner(edge, 2)
@@ -4383,7 +4054,7 @@ end
 			noHit(nameLabel)
 			nameLabel.BackgroundTransparency = 1
 			nameLabel.Position = UDim2.new(0, math.floor(14 * SC), 0, 0)
-			nameLabel.Size = UDim2.new(1), 1, 0)
+			nameLabel.Size = UDim2.new(1, -math.floor(18 * SC), 1, 0)
 			nameLabel.Font = Enum.Font.GothamMedium
 			nameLabel.TextSize = math.floor(11 * SC)
 			nameLabel.Text = name
@@ -4458,7 +4129,7 @@ end
 	notifContainer.AnchorPoint = Vector2.new(1, 1)
 	notifContainer.BackgroundTransparency = 1
 	notifContainer.Position = UDim2.new(1, -18, 1, -18)
-	notifContainer.Size = UDim2.new(0)
+	notifContainer.Size = UDim2.new(0, 310, 0, 460)
 	notifContainer.ZIndex = 70
 	notifContainer.Parent = screenGui
 	uiList(notifContainer, 8, Enum.FillDirection.Vertical, Enum.HorizontalAlignment.Right, Enum.VerticalAlignment.Bottom)
@@ -4476,7 +4147,7 @@ end
 		toast.ClipsDescendants = true
 		toast.ZIndex = 72
 		toast.Parent = notifContainer
-		corner(toast)
+		corner(toast, 16)
 		addClayShadow(toast, 16)
 
 		local accentBar = Instance.new("Frame")
@@ -4484,7 +4155,7 @@ end
 		accentBar.BackgroundColor3 = color
 		accentBar.BackgroundTransparency = 0.3
 		accentBar.Position = UDim2.new(0, 16, 0, 0)
-		accentBar.Size = UDim2.new(1)
+		accentBar.Size = UDim2.new(1, -32, 0, 2)
 		accentBar.ZIndex = 74
 		accentBar.Parent = toast
 		corner(accentBar, 1)
@@ -4503,7 +4174,7 @@ end
 		iconFrame.BackgroundColor3 = color
 		iconFrame.BackgroundTransparency = 0.78
 		iconFrame.Position = UDim2.new(0, 16, 0, 28)
-		iconFrame.Size = UDim2.new(0)
+		iconFrame.Size = UDim2.new(0, 30, 0, 30)
 		iconFrame.ZIndex = 74
 		iconFrame.Parent = toast
 		corner(iconFrame, 15)
@@ -4514,7 +4185,8 @@ end
 		iconText.Size = UDim2.new(1, 0, 1, 0)
 		iconText.Font = Enum.Font.GothamBold
 		iconText.TextSize = 14
-		local notifIconNames = {Success = "check_circle")
+		local notifIconNames = {Success = "check_circle", Error = "cancel", Warning = "warning", Info = "info"}
+		local notifIconAsset = getIconAsset(notifIconNames[opts.Type or "Info"])
 		if notifIconAsset then
 			iconText.Visible = false
 			local notifImg = Instance.new("ImageLabel")
@@ -4522,7 +4194,7 @@ end
 			notifImg.BackgroundTransparency = 1
 			notifImg.AnchorPoint = Vector2.new(0.5, 0.5)
 			notifImg.Position = UDim2.new(0.5, 0, 0.5, 0)
-			notifImg.Size = UDim2.new(0)
+			notifImg.Size = UDim2.new(0, 18, 0, 18)
 			notifImg.Image = notifIconAsset
 			notifImg.ImageColor3 = color
 			notifImg.ScaleType = Enum.ScaleType.Fit
@@ -4538,7 +4210,7 @@ end
 				nImg.BackgroundTransparency = 1
 				nImg.AnchorPoint = Vector2.new(0.5, 0.5)
 				nImg.Position = UDim2.new(0.5, 0, 0.5, 0)
-				nImg.Size = UDim2.new(0), 0, math.floor(16 * SC))
+				nImg.Size = UDim2.new(0, math.floor(16 * SC), 0, math.floor(16 * SC))
 				nImg.Image = notifIconAsset
 				nImg.ImageColor3 = typeColor
 				nImg.ScaleType = Enum.ScaleType.Fit
@@ -4556,7 +4228,7 @@ end
 		noHit(titleLabel)
 		titleLabel.BackgroundTransparency = 1
 		titleLabel.Position = UDim2.new(0, 54, 0, 8)
-		titleLabel.Size = UDim2.new(1)
+		titleLabel.Size = UDim2.new(1, -64, 0, 18)
 		titleLabel.Font = Enum.Font.GothamBold
 		titleLabel.TextSize = 14
 		titleLabel.Text = opts.Title or ""
@@ -4570,7 +4242,7 @@ end
 		noHit(contentLabel)
 		contentLabel.BackgroundTransparency = 1
 		contentLabel.Position = UDim2.new(0, 54, 0, 28)
-		contentLabel.Size = UDim2.new(1)
+		contentLabel.Size = UDim2.new(1, -64, 0, 16)
 		contentLabel.Font = Enum.Font.GothamMedium
 		contentLabel.TextSize = 11
 		contentLabel.Text = opts.Content or ""
@@ -4586,7 +4258,7 @@ end
 		progressBG.BackgroundTransparency = 0.78
 		progressBG.AnchorPoint = Vector2.new(0, 1)
 		progressBG.Position = UDim2.new(0, 10, 1, -6)
-		progressBG.Size = UDim2.new(1)
+		progressBG.Size = UDim2.new(1, -20, 0, 3)
 		progressBG.ZIndex = 74
 		progressBG.Parent = toast
 		corner(progressBG, 2)
@@ -4597,14 +4269,14 @@ end
 		progressFill.Size = UDim2.new(1, 0, 1, 0)
 		progressFill.ZIndex = 75
 		progressFill.Parent = progressBG
-		corner(progressFill)
+		corner(progressFill, 2)
 
-		tw(toast, 0.45, {Size = UDim2.new(0, 300, 0, 58)})
-		tw(progressFill, duration, {Size = UDim2.new(0, 0, 1, 0)})
+		tw(toast, 0.45, {Size = UDim2.new(0, 300, 0, 58)}, Enum.EasingStyle.Back)
+		tw(progressFill, duration, {Size = UDim2.new(0, 0, 1, 0)}, Enum.EasingStyle.Linear)
 
 		task.delay(duration + 0.5, function()
 			if toast and toast.Parent then
-				tw(toast, 0.3, {Size = UDim2.new(0, 300, 0, 0))
+				tw(toast, 0.3, {Size = UDim2.new(0, 300, 0, 0), BackgroundTransparency = 1})
 				task.delay(0.35, function()
 					if toast and toast.Parent then toast:Destroy() end
 				end)
@@ -4623,10 +4295,10 @@ end
 	cmdOverlay.Parent = screenGui
 
 	local cmdFrame = Instance.new("Frame")
-	cmdFrame.AnchorPoint = Vector2.new(0.5)
+	cmdFrame.AnchorPoint = Vector2.new(0.5, 0)
 	cmdFrame.BackgroundColor3 = C.Surface
 	cmdFrame.Position = UDim2.new(0.5, 0, 0.1, 0)
-	cmdFrame.Size = UDim2.new(0)
+	cmdFrame.Size = UDim2.new(0, 500, 0, 56)
 	cmdFrame.ZIndex = 80
 	cmdFrame.Visible = false
 	cmdFrame.ClipsDescendants = true
@@ -4638,7 +4310,7 @@ end
 	local cmdBox = Instance.new("TextBox")
 	cmdBox.BackgroundTransparency = 1
 	cmdBox.Position = UDim2.new(0, 20, 0, 0)
-	cmdBox.Size = UDim2.new(1)
+	cmdBox.Size = UDim2.new(1, -40, 0, 52)
 	cmdBox.Font = Enum.Font.GothamMedium
 	cmdBox.TextSize = 16
 	cmdBox.Text = ""
@@ -4653,13 +4325,13 @@ end
 	local cmdResults = Instance.new("ScrollingFrame")
 	cmdResults.BackgroundTransparency = 1
 	cmdResults.Position = UDim2.new(0, 0, 0, 54)
-	cmdResults.Size = UDim2.new(1)
+	cmdResults.Size = UDim2.new(1, 0, 1, -54)
 	cmdResults.CanvasSize = UDim2.new(0, 0, 0, 0)
 	cmdResults.ScrollBarThickness = 2
 	cmdResults.ScrollBarImageColor3 = C.Accent
 	cmdResults.ZIndex = 81
 	cmdResults.Parent = cmdFrame
-	pad(cmdResults)
+	pad(cmdResults, 6, 12, 12, 12)
 	local cmdLayout = uiList(cmdResults, 5)
 
 	local cmdOpen = false
@@ -4671,7 +4343,7 @@ end
 		cmdOverlay.Visible = true
 		cmdFrame.Visible = true
 		cmdFrame.Size = UDim2.new(0, 500, 0, 56)
-		playSound(Sounds.expand)
+		playSound(Sounds.expand, 0.1, 1.1)
 
 		for _, ch in pairs(cmdResults:GetChildren()) do
 			if ch:IsA("TextButton") then ch:Destroy() end
@@ -4688,13 +4360,13 @@ end
 			rb.AutoButtonColor = false
 			rb.ZIndex = 83
 			rb.Parent = cmdResults
-			corner(rb)
+			corner(rb, 12)
 
 			local iconL = Instance.new("TextLabel")
 			noHit(iconL)
 			iconL.BackgroundTransparency = 1
 			iconL.Position = UDim2.new(0, 8, 0, 0)
-			iconL.Size = UDim2.new(0)
+			iconL.Size = UDim2.new(0, 22, 1, 0)
 			iconL.Font = Enum.Font.GothamBold
 			iconL.TextSize = 14
 			iconL.Text = elem.Type == "Toggle" and "T" or elem.Type == "Slider" and "S" or elem.Type == "Dropdown" and "D" or elem.Type == "Button" and "B" or elem.Type == "Input" and "I" or elem.Type == "Keybind" and "K" or "?"
@@ -4707,7 +4379,7 @@ end
 			nl.Name = "ElemName"
 			nl.BackgroundTransparency = 1
 			nl.Position = UDim2.new(0, 34, 0, 0)
-			nl.Size = UDim2.new(0.5)
+			nl.Size = UDim2.new(0.5, -34, 1, 0)
 			nl.Font = Enum.Font.GothamBold
 			nl.TextSize = 13
 			nl.Text = elem.Name
@@ -4720,7 +4392,7 @@ end
 			noHit(ml)
 			ml.BackgroundTransparency = 1
 			ml.Position = UDim2.new(0.5, 0, 0, 0)
-			ml.Size = UDim2.new(0.5)
+			ml.Size = UDim2.new(0.5, -16, 1, 0)
 			ml.Font = Enum.Font.GothamMedium
 			ml.TextSize = 10
 			ml.Text = elem.Tab .. " / " .. (elem.SubTab or elem.Group or "") .. " / " .. elem.Type
@@ -4769,7 +4441,7 @@ end
 		end
 
 		local targetH = math.min(400, 56 + totalElems * 38 + 20)
-		tw(cmdFrame, 0.35, {Size = UDim2.new(0, 500, 0, targetH)})
+		tw(cmdFrame, 0.35, {Size = UDim2.new(0, 500, 0, targetH)}, Enum.EasingStyle.Back)
 		cmdBox:CaptureFocus()
 		cmdBox.Text = ""
 	end
@@ -4778,7 +4450,7 @@ end
 		if not cmdOpen then return end
 		cmdOpen = false
 		playSound(Sounds.collapse, 0.08, 1.2)
-		tw(cmdFrame, 0.22, {Size = UDim2.new(0, 500, 0, 56)})
+		tw(cmdFrame, 0.22, {Size = UDim2.new(0, 500, 0, 56)}, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
 		task.delay(0.28, function()
 			cmdFrame.Visible = false
 			cmdOverlay.Visible = false
@@ -4802,7 +4474,7 @@ end
 			if ch:IsA("TextButton") and ch.Visible then visCount = visCount + 1 end
 		end
 		local targetH = math.min(400, 56 + visCount * 38 + 20)
-		tw(cmdFrame, 0.2, {Size = UDim2.new(0, 500, 0, targetH)})
+		tw(cmdFrame, 0.2, {Size = UDim2.new(0, 500, 0, targetH)}, Enum.EasingStyle.Quint)
 	end)
 
 	searchBox.Focused:Connect(function()
@@ -4842,7 +4514,7 @@ end
 		sBtn.LayoutOrder = tabIndex
 		sBtn.ZIndex = 27
 		sBtn.Parent = sideScroll
-		corner(sBtn)
+		corner(sBtn, 12)
 
 		local sIcon
 		local sIconIsImage = false
@@ -4854,7 +4526,7 @@ end
 			sIcon.BackgroundTransparency = 1
 			sIcon.AnchorPoint = Vector2.new(0.5, 0.5)
 			sIcon.Position = UDim2.new(0, math.floor(SIDEBAR_W / 2) - 3, 0.5, 0)
-			sIcon.Size = UDim2.new(0), 0, math.floor(20 * SC))
+			sIcon.Size = UDim2.new(0, math.floor(20 * SC), 0, math.floor(20 * SC))
 			sIcon.Image = sIconAsset
 			sIcon.ImageColor3 = C.Dim
 			sIcon.ScaleType = Enum.ScaleType.Fit
@@ -4864,7 +4536,7 @@ end
 			noHit(sIcon)
 			sIcon.BackgroundTransparency = 1
 			sIcon.Position = UDim2.new(0, 0, 0, 0)
-			sIcon.Size = UDim2.new(0), 1, 0)
+			sIcon.Size = UDim2.new(0, math.floor(SIDEBAR_W - 12), 1, 0)
 			sIcon.Font = Enum.Font.GothamBold
 			sIcon.TextSize = FONT_ICON_SIDEBAR
 			sIcon.Text = getIcon(tc.Icon)
@@ -4877,7 +4549,7 @@ end
 		noHit(sLabel)
 		sLabel.BackgroundTransparency = 1
 		sLabel.Position = UDim2.new(0, math.floor(SIDEBAR_W - 12), 0, 0)
-		sLabel.Size = UDim2.new(1), 1, 0)
+		sLabel.Size = UDim2.new(1, -math.floor(SIDEBAR_W - 12), 1, 0)
 		sLabel.Font = Enum.Font.GothamBold
 		sLabel.TextSize = FONT_SIDEBAR_LABEL
 		sLabel.Text = tc.Name or "Tab"
@@ -4895,7 +4567,7 @@ end
 		indicator.BackgroundColor3 = accent
 		indicator.BackgroundTransparency = 1
 		indicator.Position = UDim2.new(0, 2, 0.5, 0)
-		indicator.Size = UDim2.new(0)
+		indicator.Size = UDim2.new(0, 3, 0, 0)
 		indicator.ZIndex = 29
 		indicator.Parent = sBtn
 		corner(indicator, 2)
@@ -4926,7 +4598,7 @@ end
 		noHit(subTabBar)
 		subTabBar.BackgroundColor3 = C.SubTabBG
 		subTabBar.BackgroundTransparency = 0.2
-		subTabBar.Size = UDim2.new(1)
+		subTabBar.Size = UDim2.new(1, 0, 0, SUBTAB_H)
 		subTabBar.ZIndex = 15
 		subTabBar.BorderSizePixel = 0
 		subTabBar.Parent = tabFrame
@@ -4936,28 +4608,28 @@ end
 		subTabBotLine.BackgroundColor3 = C.Border
 		subTabBotLine.BackgroundTransparency = 0.5
 		subTabBotLine.Position = UDim2.new(0, 0, 1, -1)
-		subTabBotLine.Size = UDim2.new(1)
+		subTabBotLine.Size = UDim2.new(1, 0, 0, 1)
 		subTabBotLine.ZIndex = 16
 		subTabBotLine.Parent = subTabBar
 
 		local subTabScroll = Instance.new("ScrollingFrame")
 		subTabScroll.BackgroundTransparency = 1
 		subTabScroll.Size = UDim2.new(1, -24, 1, 0)
-		subTabScroll.Position = UDim2.new(0)
+		subTabScroll.Position = UDim2.new(0, 12, 0, 0)
 		subTabScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
 		subTabScroll.ScrollBarThickness = 0
 		subTabScroll.ZIndex = 16
 		subTabScroll.Parent = subTabBar
-		local subTabLayout = uiList(subTabScroll)
+		local subTabLayout = uiList(subTabScroll, 8, Enum.FillDirection.Horizontal, Enum.HorizontalAlignment.Left, Enum.VerticalAlignment.Center)
 		subTabLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
 			-- divide by UIScale: AbsoluteContentSize is scaled px, CanvasSize is local space
-			subTabScroll.CanvasSize = UDim2.new(0, subTabLayout.AbsoluteContentSize.X / math.max(uiScaleObj.Scale, 0.01) + 24, 0)
+			subTabScroll.CanvasSize = UDim2.new(0, subTabLayout.AbsoluteContentSize.X / math.max(uiScaleObj.Scale, 0.01) + 24, 0, 0)
 		end)
 
 		local contentScroll = Instance.new("ScrollingFrame")
 		contentScroll.BackgroundTransparency = 1
 		contentScroll.Position = UDim2.new(0, 0, 0, SUBTAB_H)
-		contentScroll.Size = UDim2.new(1)
+		contentScroll.Size = UDim2.new(1, 0, 1, -SUBTAB_H)
 		contentScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
 		contentScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
 		contentScroll.ScrollingDirection = Enum.ScrollingDirection.Y
@@ -4965,7 +4637,7 @@ end
 		contentScroll.ScrollBarImageColor3 = C.Border
 		contentScroll.ZIndex = 7
 		contentScroll.Parent = tabFrame
-		pad(contentScroll)
+		pad(contentScroll, 14, 50, 14, 14)
 
 		local contentLayout = uiList(contentScroll, 14)
 
@@ -4983,9 +4655,9 @@ end
 			end
 			W.ActiveTab = Tab
 			tabFrame.Visible = true
-			tw(sBtn)
+			tw(sBtn, 0.2, {BackgroundTransparency = 0.5})
 			tweenIconColor(sIcon, 0.2, accent)
-			springBounce(indicator, "Size", UDim2.new(0, 3, 0, 22))
+			springBounce(indicator, "Size", UDim2.new(0, 3, 0, 22), 6)
 			tw(indicator, 0.28, {BackgroundTransparency = 0.15})
 			playSound(Sounds.sel, 0.1, 1.0)
 			staggerIn(contentScroll)
@@ -5022,7 +4694,7 @@ end
 			stBtn.LayoutOrder = stIndex
 			stBtn.ZIndex = 17
 			stBtn.Parent = subTabScroll
-			corner(stBtn)
+			corner(stBtn, 10)
 			pad(stBtn, 0, 0, 14, 14)
 
 			local stLabel = Instance.new("TextLabel")
@@ -5039,11 +4711,11 @@ end
 
 			local stIndicator = Instance.new("Frame")
 			noHit(stIndicator)
-			stIndicator.AnchorPoint = Vector2.new(0.5)
+			stIndicator.AnchorPoint = Vector2.new(0.5, 1)
 			stIndicator.BackgroundColor3 = accent
 			stIndicator.BackgroundTransparency = 1
 			stIndicator.Position = UDim2.new(0.5, 0, 1, 0)
-			stIndicator.Size = UDim2.new(0.6)
+			stIndicator.Size = UDim2.new(0.6, 0, 0, 2)
 			stIndicator.ZIndex = 18
 			stIndicator.Parent = stBtn
 			corner(stIndicator, 1)
@@ -5058,7 +4730,7 @@ end
 			stContent.ZIndex = 7
 			stContent.Parent = contentScroll
 
-			local stContentLayout = uiList(stContent)
+			local stContentLayout = uiList(stContent, 14)
 			ST._contentFrame = stContent
 
 			local function selectSubTab()
@@ -5129,7 +4801,7 @@ end
 			groupFrame.ClipsDescendants = true
 			groupFrame.ZIndex = 8
 			groupFrame.Parent = parentScroll
-			corner(groupFrame)
+			corner(groupFrame, 18)
 			addClayShadow(groupFrame, 18)
 			addClayHighlight(groupFrame)
 			strokeInst(groupFrame, C.Border, 1, 0.55)
@@ -5141,7 +4813,7 @@ end
 			header.ClipsDescendants = true
 			header.ZIndex = 10
 			header.Parent = groupFrame
-			corner(header)
+			corner(header, 18)
 
 			local hasIcon = gc.Icon ~= nil and gc.Icon ~= ""
 			local labelX = hasIcon and 44 or 16
@@ -5153,7 +4825,7 @@ end
 					noHit(hImgIcon)
 					hImgIcon.BackgroundTransparency = 1
 					hImgIcon.Position = UDim2.new(0, 16, 0.5, 0)
-					hImgIcon.AnchorPoint = Vector2.new(0)
+					hImgIcon.AnchorPoint = Vector2.new(0, 0.5)
 					hImgIcon.Size = UDim2.new(0, math.floor(16 * SC), 0, math.floor(16 * SC))
 					hImgIcon.Image = hIconAsset
 					hImgIcon.ImageColor3 = accent
@@ -5164,7 +4836,7 @@ end
 					local hIcon = Instance.new("TextLabel")
 					noHit(hIcon)
 					hIcon.BackgroundTransparency = 1
-					hIcon.Position = UDim2.new(0)
+					hIcon.Position = UDim2.new(0, 16, 0, 0)
 					hIcon.Size = UDim2.new(0, 24, 1, 0)
 					hIcon.Font = Enum.Font.GothamBold
 					hIcon.TextSize = FONT_SECTION_ICON
@@ -5178,7 +4850,7 @@ end
 			local hLabel = Instance.new("TextLabel")
 			noHit(hLabel)
 			hLabel.BackgroundTransparency = 1
-			hLabel.Position = UDim2.new(0)
+			hLabel.Position = UDim2.new(0, labelX, 0, 0)
 			hLabel.Size = UDim2.new(1, -(labelX + 16), 1, 0)
 			hLabel.Font = Enum.Font.GothamBold
 			hLabel.TextSize = FONT_SECTION
@@ -5187,13 +4859,13 @@ end
 			hLabel.TextXAlignment = Enum.TextXAlignment.Left
 			hLabel.ZIndex = 11
 			hLabel.Parent = header
-			addShimmer(header)
+			addShimmer(header, accent)
 
 			local gContent = Instance.new("Frame")
 			noHit(gContent)
 			gContent.BackgroundTransparency = 1
 			gContent.Position = UDim2.new(0, 0, 0, math.floor(38 * SC))
-			gContent.Size = UDim2.new(1)
+			gContent.Size = UDim2.new(1, 0, 0, 0)
 			gContent.AutomaticSize = Enum.AutomaticSize.Y
 			gContent.ZIndex = 8
 			gContent.Parent = groupFrame
@@ -5225,7 +4897,7 @@ end
 				card.AutoButtonColor = false
 				card.ZIndex = 9
 				card.Parent = gContent
-				corner(card)
+				corner(card, 14)
 				if not opts.noShadow then
 					addClayShadow(card, 14)
 				end
@@ -5248,7 +4920,7 @@ end
 				shadow.AnchorPoint = Vector2.new(0.5, 0.5)
 				shadow.BackgroundTransparency = 1
 				shadow.Position = UDim2.new(0.5, 3, 0.5, 3)
-				shadow.Size = UDim2.new(1)
+				shadow.Size = UDim2.new(1, 12, 0, h1)
 				shadow.ZIndex = card.ZIndex - 1
 				shadow.Image = "rbxassetid://6014261993"
 				shadow.ImageColor3 = C.ClayShadow
@@ -5262,7 +4934,7 @@ end
 				shadow2.AnchorPoint = Vector2.new(0.5, 0.5)
 				shadow2.BackgroundTransparency = 1
 				shadow2.Position = UDim2.new(0.5, 5, 0.5, 6)
-				shadow2.Size = UDim2.new(1)
+				shadow2.Size = UDim2.new(1, 28, 0, h2)
 				shadow2.ZIndex = card.ZIndex - 2
 				shadow2.Image = "rbxassetid://6014261993"
 				shadow2.ImageColor3 = C.ClayShadowDeep
@@ -5289,7 +4961,7 @@ end
 				noHit(nL)
 				nL.BackgroundTransparency = 1
 				nL.Position = UDim2.new(0, 16, 0, 0)
-				nL.Size = UDim2.new(1)
+				nL.Size = UDim2.new(1, -80, 1, 0)
 				nL.Font = Enum.Font.GothamBold
 				nL.TextSize = FONT_ELEM_NAME
 				nL.TextColor3 = C.Text
@@ -5299,14 +4971,14 @@ end
 				local tIconAsset = tc2.Icon and getIconAsset(tc2.Icon)
 				if tIconAsset then
 					nL.Position = UDim2.new(0, 36, 0, 0)
-					nL.Size = UDim2.new(1)
+					nL.Size = UDim2.new(1, -116, 1, 0)
 					nL.Text = tc2.Name or "Toggle"
 					local tImg = Instance.new("ImageLabel")
 					noHit(tImg)
 					tImg.BackgroundTransparency = 1
 					tImg.AnchorPoint = Vector2.new(0, 0.5)
 					tImg.Position = UDim2.new(0, 14, 0.5, 0)
-					tImg.Size = UDim2.new(0), 0, math.floor(14 * SC))
+					tImg.Size = UDim2.new(0, math.floor(14 * SC), 0, math.floor(14 * SC))
 					tImg.Image = tIconAsset
 					tImg.ImageColor3 = accent
 					tImg.ScaleType = Enum.ScaleType.Fit
@@ -5325,7 +4997,7 @@ end
 				tBg.AnchorPoint = Vector2.new(1, 0.5)
 				tBg.BackgroundColor3 = C.TrackOff
 				tBg.Position = UDim2.new(1, -16, 0.5, 0)
-				tBg.Size = UDim2.new(0)
+				tBg.Size = UDim2.new(0, tW, 0, tH)
 				tBg.ZIndex = 11
 				tBg.Parent = card
 				corner(tBg, math.floor(tH / 2))
@@ -5338,14 +5010,14 @@ end
 				fill.Size = UDim2.new(1, 0, 1, 0)
 				fill.ZIndex = 10
 				fill.Parent = tBg
-				corner(fill))
+				corner(fill, math.floor(tH / 2))
 
 				local knob = Instance.new("Frame")
 				noHit(knob)
 				knob.AnchorPoint = Vector2.new(0, 0.5)
 				knob.BackgroundColor3 = C.Dim
 				knob.Position = UDim2.new(0, 3, 0.5, 0)
-				knob.Size = UDim2.new(0)
+				knob.Size = UDim2.new(0, kD, 0, kD)
 				knob.ZIndex = 12
 				knob.Parent = tBg
 				corner(knob, math.floor(kD / 2))
@@ -5354,7 +5026,7 @@ end
 					if toggled then
 						if animate ~= false then
 							tw(fill, 0.3, {BackgroundTransparency = 0.08})
-							springBounce(knob, "Position", UDim2.new(1, -kD - 3, 0.5, 0))
+							springBounce(knob, "Position", UDim2.new(1, -kD - 3, 0.5, 0), 5)
 							tw(knob, 0.3, {BackgroundColor3 = C.Text})
 							tw(tBg, 0.3, {BackgroundColor3 = accent})
 						else
@@ -5365,8 +5037,8 @@ end
 						end
 					else
 						if animate ~= false then
-							tw(fill)
-							springBounce(knob, "Position", UDim2.new(0, 3, 0.5, 0))
+							tw(fill, 0.3, {BackgroundTransparency = 1})
+							springBounce(knob, "Position", UDim2.new(0, 3, 0.5, 0), 5)
 							tw(knob, 0.3, {BackgroundColor3 = C.Dim})
 							tw(tBg, 0.3, {BackgroundColor3 = C.TrackOff})
 						else
@@ -5379,7 +5051,7 @@ end
 					if tc2.Flag then
 						W._activeFeatures[tc2.Name or tc2.Flag] = toggled
 						updateActivePanel()
-						W.Config:Set(tc2.Flag)
+						W.Config:Set(tc2.Flag, toggled)
 					end
 					if tc2.Callback and not suppressCallback then task.spawn(tc2.Callback, toggled) end
 				end
@@ -5427,7 +5099,7 @@ end
 				noHit(nL)
 				nL.BackgroundTransparency = 1
 				nL.Position = UDim2.new(0, 16, 0, 4)
-				nL.Size = UDim2.new(0.55)
+				nL.Size = UDim2.new(0.55, -16, 0, 20)
 				nL.Font = Enum.Font.GothamBold
 				nL.TextSize = FONT_ELEM_NAME
 				nL.TextColor3 = C.Text
@@ -5437,14 +5109,14 @@ end
 				local slImgAsset = sc2.Icon and getIconAsset(sc2.Icon)
 				if slImgAsset then
 					nL.Position = UDim2.new(0, 36, 0, 4)
-					nL.Size = UDim2.new(0.5)
+					nL.Size = UDim2.new(0.5, -36, 0, 20)
 					nL.Text = sc2.Name or "Slider"
 					local slI = Instance.new("ImageLabel")
 					noHit(slI)
 					slI.BackgroundTransparency = 1
 					slI.AnchorPoint = Vector2.new(0, 0.5)
 					slI.Position = UDim2.new(0, 14, 0, 14)
-					slI.Size = UDim2.new(0), 0, math.floor(14 * SC))
+					slI.Size = UDim2.new(0, math.floor(14 * SC), 0, math.floor(14 * SC))
 					slI.Image = slImgAsset
 					slI.ImageColor3 = accent
 					slI.ScaleType = Enum.ScaleType.Fit
@@ -5459,7 +5131,7 @@ end
 				vL.BackgroundTransparency = 1
 				vL.AnchorPoint = Vector2.new(1, 0)
 				vL.Position = UDim2.new(1, -16, 0, 4)
-				vL.Size = UDim2.new(0.45)
+				vL.Size = UDim2.new(0.45, -16, 0, 20)
 				vL.Font = Enum.Font.GothamBold
 				vL.TextSize = FONT_ELEM_VALUE
 				vL.Text = tostring(value) .. suffix
@@ -5473,7 +5145,7 @@ end
 				noHit(tBg)
 				tBg.BackgroundColor3 = C.TrackOff
 				tBg.Position = UDim2.new(0, 16, 0, 30)
-				tBg.Size = UDim2.new(1)
+				tBg.Size = UDim2.new(1, -32, 0, trackHeight)
 				tBg.ZIndex = 10
 				tBg.Parent = card
 				corner(tBg, math.floor(4 * SC))
@@ -5485,7 +5157,7 @@ end
 				tFill.Size = UDim2.new(0, 0, 1, 0)
 				tFill.ZIndex = 11
 				tFill.Parent = tBg
-				corner(tFill))
+				corner(tFill, math.floor(4 * SC))
 
 				local tFillGrad = Instance.new("UIGradient")
 				tFillGrad.Color = ColorSequence.new({
@@ -5500,7 +5172,7 @@ end
 				knob.AnchorPoint = Vector2.new(0.5, 0.5)
 				knob.BackgroundColor3 = C.Text
 				knob.Position = UDim2.new(0, 0, 0.5, 0)
-				knob.Size = UDim2.new(0)
+				knob.Size = UDim2.new(0, kS, 0, kS)
 				knob.ZIndex = 13
 				knob.Parent = tBg
 				corner(knob, math.floor(kS / 2))
@@ -5512,7 +5184,7 @@ end
 				tooltip.BackgroundColor3 = C.Surface
 				tooltip.BackgroundTransparency = 0.05
 				tooltip.Position = UDim2.new(0.5, 0, 0, -4)
-				tooltip.Size = UDim2.new(0)
+				tooltip.Size = UDim2.new(0, 48, 0, 20)
 				tooltip.Font = Enum.Font.GothamBold
 				tooltip.TextSize = math.floor(10 * SC)
 				tooltip.Text = tostring(value)
@@ -5527,7 +5199,7 @@ end
 					value = val
 					local pct = (value - min) / (max - min)
 					tFill.Size = UDim2.new(pct, 0, 1, 0)
-					knob.Position = UDim2.new(pct)
+					knob.Position = UDim2.new(pct, 0, 0.5, 0)
 					vL.Text = tostring(value) .. suffix
 					tooltip.Text = tostring(value)
 					if sc2.Flag then W.Config:Set(sc2.Flag, value) end
@@ -5557,7 +5229,7 @@ end
 				hitSlider.BackgroundTransparency = 1
 				hitSlider.Text = ""
 				hitSlider.Position = UDim2.new(0, 0, 0, 24)
-				hitSlider.Size = UDim2.new(1)
+				hitSlider.Size = UDim2.new(1, 0, 0, cH - 24)
 				hitSlider.ZIndex = 14
 				hitSlider.AutoButtonColor = false
 				hitSlider.Parent = card
@@ -5568,7 +5240,7 @@ end
 						tooltip.Visible = true
 						card.ClipsDescendants = false
 						card.ZIndex = 20
-						tw(knob, 0.12, {Size = UDim2.new(0, kS + 8, 0, kS + 8))
+						tw(knob, 0.12, {Size = UDim2.new(0, kS + 8, 0, kS + 8), BackgroundColor3 = accent})
 						tw(tFill, 0.1, {BackgroundTransparency = 0})
 						processInput(input)
 					end
@@ -5587,7 +5259,7 @@ end
 							tooltip.Visible = false
 							card.ClipsDescendants = true
 							card.ZIndex = 9
-							tw(knob, 0.2, {Size = UDim2.new(0, kS, 0, kS))
+							tw(knob, 0.2, {Size = UDim2.new(0, kS, 0, kS), BackgroundColor3 = C.Text})
 						end
 					end
 				end))
@@ -5638,7 +5310,7 @@ end
 				noHit(nL)
 				nL.BackgroundTransparency = 1
 				nL.Position = UDim2.new(0, 16, 0, 0)
-				nL.Size = UDim2.new(0.5)
+				nL.Size = UDim2.new(0.5, -16, 0, cH)
 				nL.Font = Enum.Font.GothamBold
 				nL.TextSize = FONT_ELEM_NAME
 				nL.Text = dc.Name or "Dropdown"
@@ -5653,7 +5325,7 @@ end
 				vL.BackgroundColor3 = C.AccentSub
 				vL.BackgroundTransparency = 0.35
 				vL.Position = UDim2.new(1, -16, 0, math.floor(cH / 2))
-				vL.Size = UDim2.new(0), 0, math.floor(28 * SC))
+				vL.Size = UDim2.new(0, math.floor(120 * SC), 0, math.floor(28 * SC))
 				vL.Font = Enum.Font.GothamBold
 				vL.TextSize = FONT_ELEM_VALUE
 				vL.Text = displayText()
@@ -5674,7 +5346,7 @@ end
 				ddArrow.BackgroundTransparency = 1
 				ddArrow.AnchorPoint = Vector2.new(1, 0.5)
 				ddArrow.Position = UDim2.new(1, 14, 0.5, 0)
-				ddArrow.Size = UDim2.new(0), 0, math.floor(12 * SC))
+				ddArrow.Size = UDim2.new(0, math.floor(12 * SC), 0, math.floor(12 * SC))
 				ddArrow.Image = getIconAsset("expand_more") or "rbxassetid://6031094687"
 				ddArrow.ImageColor3 = accent
 				ddArrow.ScaleType = Enum.ScaleType.Fit
@@ -5686,7 +5358,7 @@ end
 				noHit(optList)
 				optList.BackgroundTransparency = 1
 				optList.Position = UDim2.new(0, 8, 0, cH + 2)
-				optList.Size = UDim2.new(1)
+				optList.Size = UDim2.new(1, -16, 0, 0)
 				optList.ClipsDescendants = true
 				optList.ZIndex = 12
 				optList.Parent = card
@@ -5712,14 +5384,14 @@ end
 						ob.LayoutOrder = i
 						ob.ZIndex = 14
 						ob.Parent = optList
-						corner(ob)
+						corner(ob, 8)
 
 						local xOff = multi and 28 or 10
 						local ol = Instance.new("TextLabel")
 						noHit(ol)
 						ol.BackgroundTransparency = 1
 						ol.Position = UDim2.new(0, xOff, 0, 0)
-						ol.Size = UDim2.new(1), 1, 0)
+						ol.Size = UDim2.new(1, -(xOff + 10), 1, 0)
 						ol.Font = sel and Enum.Font.GothamBold or Enum.Font.GothamMedium
 						ol.TextSize = FONT_ELEM_VALUE
 						ol.Text = opt
@@ -5733,7 +5405,7 @@ end
 							noHit(chk)
 							chk.AnchorPoint = Vector2.new(0, 0.5)
 							chk.Position = UDim2.new(0, 8, 0.5, 0)
-							chk.Size = UDim2.new(0), 0, math.floor(14 * SC))
+							chk.Size = UDim2.new(0, math.floor(14 * SC), 0, math.floor(14 * SC))
 							chk.BackgroundColor3 = sel and accent or C.SurfaceAlt
 							chk.BackgroundTransparency = sel and 0 or 0.3
 							chk.ZIndex = 16
@@ -5754,7 +5426,7 @@ end
 							end
 						end
 
-						ob.MouseEnter:Connect(function() tw(ob) end)
+						ob.MouseEnter:Connect(function() tw(ob, 0.1, {BackgroundTransparency = 0.1}) end)
 						ob.MouseLeave:Connect(function() tw(ob, 0.1, {BackgroundTransparency = sel and 0.2 or 0.5}) end)
 
 						ob.MouseButton1Click:Connect(function()
@@ -5780,8 +5452,8 @@ end
 								if dc.Flag then W.Config:Set(dc.Flag, selected) end
 								if dc.Callback then task.spawn(dc.Callback, selected) end
 								expanded = false
-								tw(card, 0.2, {Size = UDim2.new(1, 0, 0, cH)})
-								tw(optList, 0.2, {Size = UDim2.new(1, -16, 0, 0)})
+								tw(card, 0.2, {Size = UDim2.new(1, 0, 0, cH)}, Enum.EasingStyle.Quint)
+								tw(optList, 0.2, {Size = UDim2.new(1, -16, 0, 0)}, Enum.EasingStyle.Quint)
 								tw(ddArrow, 0.15, {Rotation = 0})
 								buildOptions()
 							end
@@ -5796,13 +5468,13 @@ end
 						playSound(Sounds.expand, 0.08, 1.15)
 						local itemH = math.floor(28 * SC) + 2
 						local listH = #options * itemH + 4
-						tw(card, 0.25, {Size = UDim2.new(1, 0, 0, cH + listH + 6)})
-						tw(optList, 0.25, {Size = UDim2.new(1, -16, 0, listH)})
+						tw(card, 0.25, {Size = UDim2.new(1, 0, 0, cH + listH + 6)}, Enum.EasingStyle.Quint)
+						tw(optList, 0.25, {Size = UDim2.new(1, -16, 0, listH)}, Enum.EasingStyle.Quint)
 						tw(ddArrow, 0.2, {Rotation = 180})
 					else
 						playSound(Sounds.collapse, 0.06, 1.2)
-						tw(card, 0.2, {Size = UDim2.new(1, 0, 0, cH)})
-						tw(optList, 0.2, {Size = UDim2.new(1, -16, 0, 0)})
+						tw(card, 0.2, {Size = UDim2.new(1, 0, 0, cH)}, Enum.EasingStyle.Quint)
+						tw(optList, 0.2, {Size = UDim2.new(1, -16, 0, 0)}, Enum.EasingStyle.Quint)
 						tw(ddArrow, 0.15, {Rotation = 0})
 					end
 				end)
@@ -5856,7 +5528,7 @@ end
 				noHit(bIcon)
 				bIcon.BackgroundTransparency = 1
 				bIcon.Position = UDim2.new(0, 16, 0, 0)
-				bIcon.Size = UDim2.new(0)
+				bIcon.Size = UDim2.new(0, 22, 1, 0)
 				bIcon.Font = Enum.Font.GothamBold
 				bIcon.TextSize = math.floor(15 * SC)
 				bIcon.TextColor3 = accent
@@ -5871,7 +5543,7 @@ end
 					bImgIcon.BackgroundTransparency = 1
 					bImgIcon.AnchorPoint = Vector2.new(0, 0.5)
 					bImgIcon.Position = UDim2.new(0, 16, 0.5, 0)
-					bImgIcon.Size = UDim2.new(0), 0, math.floor(16 * SC))
+					bImgIcon.Size = UDim2.new(0, math.floor(16 * SC), 0, math.floor(16 * SC))
 					bImgIcon.Image = bIconAsset
 					bImgIcon.ImageColor3 = accent
 					bImgIcon.ScaleType = Enum.ScaleType.Fit
@@ -5885,7 +5557,7 @@ end
 				noHit(bL)
 				bL.BackgroundTransparency = 1
 				bL.Position = UDim2.new(0, 42, 0, 0)
-				bL.Size = UDim2.new(1)
+				bL.Size = UDim2.new(1, -58, 1, 0)
 				bL.Font = Enum.Font.GothamBold
 				bL.TextSize = FONT_ELEM_NAME
 				bL.Text = bc.Name or "Button"
@@ -5899,7 +5571,7 @@ end
 				arrow.AnchorPoint = Vector2.new(1, 0.5)
 				arrow.BackgroundTransparency = 1
 				arrow.Position = UDim2.new(1, -16, 0.5, 0)
-				arrow.Size = UDim2.new(0)
+				arrow.Size = UDim2.new(0, 20, 0, 20)
 				arrow.Font = Enum.Font.GothamBold
 				arrow.TextSize = 14
 				arrow.Text = "\xE2\x86\x92"
@@ -5910,11 +5582,11 @@ end
 				card.MouseButton1Click:Connect(function()
 					playSound(Sounds.click, 0.12, 1.05)
 					createRipple(card, accent)
-					springBounce(arrow, "Position", UDim2.new(1, -12, 0.5, 0))
+					springBounce(arrow, "Position", UDim2.new(1, -12, 0.5, 0), 8)
 					tw(arrow, 0.12, {TextColor3 = accent})
 					task.delay(0.2, function()
 						tw(arrow, 0.25, {TextColor3 = C.Dim})
-						springAnimate(arrow, "Position", UDim2.new(1, -16, 0.5, 0))
+						springAnimate(arrow, "Position", UDim2.new(1, -16, 0.5, 0), 260, 22, 1)
 					end)
 					if bc.Callback then task.spawn(bc.Callback) end
 				end)
@@ -5932,7 +5604,7 @@ end
 				noHit(nL)
 				nL.BackgroundTransparency = 1
 				nL.Position = UDim2.new(0, 16, 0, 0)
-				nL.Size = UDim2.new(0.4)
+				nL.Size = UDim2.new(0.4, -16, 1, 0)
 				nL.Font = Enum.Font.GothamBold
 				nL.TextSize = FONT_ELEM_NAME
 				nL.Text = ic.Name or "Input"
@@ -5947,7 +5619,7 @@ end
 				iBg.BackgroundColor3 = C.AccentSub
 				iBg.BackgroundTransparency = 0.3
 				iBg.Position = UDim2.new(1, -12, 0.5, 0)
-				iBg.Size = UDim2.new(0.55))
+				iBg.Size = UDim2.new(0.55, -8, 0, math.floor(30 * SC))
 				iBg.ZIndex = 10
 				iBg.Parent = card
 				corner(iBg, 10)
@@ -5956,7 +5628,7 @@ end
 				local iBox = Instance.new("TextBox")
 				iBox.BackgroundTransparency = 1
 				iBox.Position = UDim2.new(0, 10, 0, 0)
-				iBox.Size = UDim2.new(1)
+				iBox.Size = UDim2.new(1, -20, 1, 0)
 				iBox.Font = Enum.Font.GothamMedium
 				iBox.TextSize = FONT_ELEM_VALUE
 				iBox.Text = ic.Default or ""
@@ -5971,11 +5643,11 @@ end
 				iBox.Focused:Connect(function()
 					playSound(Sounds.click, 0.06, 1.2)
 					tw(iBg, 0.15, {BackgroundTransparency = 0.1})
-					springAnimate(iBg, "Size", UDim2.new(0.55, -4, 0, math.floor(32 * SC)))
+					springAnimate(iBg, "Size", UDim2.new(0.55, -4, 0, math.floor(32 * SC)), 300, 20, 0.8)
 				end)
 				iBox.FocusLost:Connect(function(enter)
 					tw(iBg, 0.15, {BackgroundTransparency = 0.3})
-					springAnimate(iBg, "Size", UDim2.new(0.55, -8, 0, math.floor(30 * SC)))
+					springAnimate(iBg, "Size", UDim2.new(0.55, -8, 0, math.floor(30 * SC)), 260, 22, 1)
 					if enter and ic.Callback then
 						playSound(Sounds.sel, 0.08, 1.0)
 						task.spawn(ic.Callback, iBox.Text)
@@ -6008,7 +5680,7 @@ end
 				noHit(nL)
 				nL.BackgroundTransparency = 1
 				nL.Position = UDim2.new(0, 16, 0, 0)
-				nL.Size = UDim2.new(0.6)
+				nL.Size = UDim2.new(0.6, -16, 1, 0)
 				nL.Font = Enum.Font.GothamBold
 				nL.TextSize = FONT_ELEM_NAME
 				nL.Text = kc.Name or "Keybind"
@@ -6022,7 +5694,7 @@ end
 				kBtn.BackgroundColor3 = C.AccentSub
 				kBtn.BackgroundTransparency = 0.25
 				kBtn.Position = UDim2.new(1, -16, 0.5, 0)
-				kBtn.Size = UDim2.new(0), 0, math.floor(28 * SC))
+				kBtn.Size = UDim2.new(0, math.floor(70 * SC), 0, math.floor(28 * SC))
 				kBtn.Font = Enum.Font.GothamBold
 				kBtn.TextSize = FONT_ELEM_VALUE
 				kBtn.Text = currentKey.Name
@@ -6039,7 +5711,7 @@ end
 					kBtn.Text = "..."
 					playSound(Sounds.click, 0.08, 1.1)
 					tw(kBtn, 0.15, {BackgroundTransparency = 0.05})
-					springBounce(kBtn, "Size", UDim2.new(0, math.floor(74 * SC), 0, math.floor(30 * SC)))
+					springBounce(kBtn, "Size", UDim2.new(0, math.floor(74 * SC), 0, math.floor(30 * SC)), 4)
 
 					local conn
 					conn = UserInputService.InputBegan:Connect(function(input, gpe)
@@ -6049,7 +5721,7 @@ end
 							kBtn.Text = currentKey.Name
 							listening = false
 							tw(kBtn, 0.15, {BackgroundTransparency = 0.25})
-							springAnimate(kBtn, "Size", UDim2.new(0, math.floor(70 * SC), 0, math.floor(28 * SC)))
+							springAnimate(kBtn, "Size", UDim2.new(0, math.floor(70 * SC), 0, math.floor(28 * SC)), 280, 22, 1)
 							playSound(Sounds.sel, 0.08, 1.0)
 							if kc.Flag then W.Config:Set(kc.Flag, currentKey.Name) end
 							if kc.Callback then task.spawn(kc.Callback, currentKey) end
@@ -6090,7 +5762,7 @@ end
 				noHit(nL)
 				nL.BackgroundTransparency = 1
 				nL.Position = UDim2.new(0, 16, 0, 0)
-				nL.Size = UDim2.new(0.6)
+				nL.Size = UDim2.new(0.6, -16, 1, 0)
 				nL.Font = Enum.Font.GothamBold
 				nL.TextSize = FONT_ELEM_NAME
 				nL.Text = cc.Name or "Color"
@@ -6104,7 +5776,7 @@ end
 				preview.AnchorPoint = Vector2.new(1, 0.5)
 				preview.BackgroundColor3 = color
 				preview.Position = UDim2.new(1, -16, 0.5, 0)
-				preview.Size = UDim2.new(0), 0, math.floor(24 * SC))
+				preview.Size = UDim2.new(0, math.floor(36 * SC), 0, math.floor(24 * SC))
 				preview.ZIndex = 11
 				preview.Parent = card
 				corner(preview, 8)
@@ -6114,7 +5786,7 @@ end
 				cpFrame.BackgroundColor3 = C.Surface
 				cpFrame.BackgroundTransparency = 0.05
 				cpFrame.Position = UDim2.new(0, 8, 0, cH)
-				cpFrame.Size = UDim2.new(1)
+				cpFrame.Size = UDim2.new(1, -16, 0, 0)
 				cpFrame.ClipsDescendants = true
 				cpFrame.ZIndex = 50
 				cpFrame.Visible = false
@@ -6125,7 +5797,7 @@ end
 				local svBox = Instance.new("Frame")
 				svBox.BackgroundColor3 = Color3.fromHSV(h, 1, 1)
 				svBox.Position = UDim2.new(0, 12, 0, 12)
-				svBox.Size = UDim2.new(1))
+				svBox.Size = UDim2.new(1, -60, 0, math.floor(100 * SC))
 				svBox.ZIndex = 52
 				svBox.Active = true
 				svBox.ClipsDescendants = true
@@ -6152,7 +5824,7 @@ end
 				local darkGrad = Instance.new("UIGradient")
 				darkGrad.Rotation = 90
 				darkGrad.Transparency = NumberSequence.new({
-					NumberSequenceKeypoint.new(0),
+					NumberSequenceKeypoint.new(0, 1),
 					NumberSequenceKeypoint.new(1, 0),
 				})
 				darkGrad.Parent = darkFrame
@@ -6162,7 +5834,7 @@ end
 				svCursor.AnchorPoint = Vector2.new(0.5, 0.5)
 				svCursor.BackgroundColor3 = Color3.new(1, 1, 1)
 				svCursor.Size = UDim2.new(0, 12, 0, 12)
-				svCursor.Position = UDim2.new(s)
+				svCursor.Position = UDim2.new(s, 0, 1 - v, 0)
 				svCursor.ZIndex = 54
 				svCursor.Parent = svBox
 				corner(svCursor, 6)
@@ -6172,7 +5844,7 @@ end
 				hueBar.BackgroundColor3 = Color3.new(1, 1, 1)
 				hueBar.AnchorPoint = Vector2.new(1, 0)
 				hueBar.Position = UDim2.new(1, -12, 0, 12)
-				hueBar.Size = UDim2.new(0), 0, math.floor(100 * SC))
+				hueBar.Size = UDim2.new(0, math.floor(24 * SC), 0, math.floor(100 * SC))
 				hueBar.ZIndex = 52
 				hueBar.Active = true
 				hueBar.Parent = cpFrame
@@ -6196,7 +5868,7 @@ end
 				hueCursor.AnchorPoint = Vector2.new(0.5, 0.5)
 				hueCursor.BackgroundColor3 = Color3.new(1, 1, 1)
 				hueCursor.Size = UDim2.new(1, 6, 0, 8)
-				hueCursor.Position = UDim2.new(0.5)
+				hueCursor.Position = UDim2.new(0.5, 0, h, 0)
 				hueCursor.ZIndex = 54
 				hueCursor.Parent = hueBar
 				corner(hueCursor, 4)
@@ -6207,7 +5879,7 @@ end
 					preview.BackgroundColor3 = color
 					svBox.BackgroundColor3 = Color3.fromHSV(h, 1, 1)
 					svCursor.Position = UDim2.new(s, 0, 1 - v, 0)
-					hueCursor.Position = UDim2.new(0.5)
+					hueCursor.Position = UDim2.new(0.5, 0, h, 0)
 					if cc.Flag then
 						W.Config:Set(cc.Flag, {
 							R = math.floor(color.R * 255),
@@ -6261,7 +5933,7 @@ end
 				cpHeaderBtn.Text = ""
 				cpHeaderBtn.AutoButtonColor = false
 				cpHeaderBtn.Size = UDim2.new(1, 0, 0, cH)
-				cpHeaderBtn.Position = UDim2.new(0)
+				cpHeaderBtn.Position = UDim2.new(0, 0, 0, 0)
 				cpHeaderBtn.ZIndex = 14
 				cpHeaderBtn.Parent = card
 
@@ -6271,7 +5943,7 @@ end
 
 						cpFrame.Parent = card
 						cpFrame.Position = UDim2.new(0, 8, 0, cH + 2)
-						cpFrame.Size = UDim2.new(1)
+						cpFrame.Size = UDim2.new(1, -16, 0, 0)
 						cpFrame.ZIndex = 16
 						cpFrame.Visible = true
 
@@ -6288,8 +5960,8 @@ end
 
 						playSound(Sounds.expand, 0.08, 1.1)
 						local expandH = math.floor(130 * SC)
-						tw(cpFrame, 0.3, {Size = UDim2.new(1, -16, 0, expandH)})
-						tw(card, 0.3, {Size = UDim2.new(1, 0, 0, cH + expandH + 8)})
+						tw(cpFrame, 0.3, {Size = UDim2.new(1, -16, 0, expandH)}, Enum.EasingStyle.Quint)
+						tw(card, 0.3, {Size = UDim2.new(1, 0, 0, cH + expandH + 8)}, Enum.EasingStyle.Quint)
 
 						local closeCon
 						closeCon = UserInputService.InputBegan:Connect(function(inp)
@@ -6301,13 +5973,13 @@ end
 									or mPos.Y < cPos.Y or mPos.Y > cPos.Y + cSize.Y then
 									expandedCP = false
 									playSound(Sounds.collapse, 0.06, 1.2)
-									tw(cpFrame, 0.2, {Size = UDim2.new(1, -16, 0, 0)})
-									tw(card, 0.2, {Size = UDim2.new(1, 0, 0, cH)})
+									tw(cpFrame, 0.2, {Size = UDim2.new(1, -16, 0, 0)}, Enum.EasingStyle.Quint)
+									tw(card, 0.2, {Size = UDim2.new(1, 0, 0, cH)}, Enum.EasingStyle.Quint)
 									task.delay(0.22, function()
 										cpFrame.Visible = false
 										cpFrame.Parent = card
 										cpFrame.Position = UDim2.new(0, 8, 0, cH)
-										cpFrame.Size = UDim2.new(1)
+										cpFrame.Size = UDim2.new(1, -16, 0, 0)
 										cpFrame.ZIndex = 50
 										svBox.ZIndex = 52
 										hueBar.ZIndex = 52
@@ -6322,13 +5994,13 @@ end
 						trackConn(closeCon)
 					else
 						playSound(Sounds.collapse, 0.06, 1.2)
-						tw(cpFrame, 0.2, {Size = UDim2.new(1, -16, 0, 0)})
-						tw(card, 0.2, {Size = UDim2.new(1, 0, 0, cH)})
+						tw(cpFrame, 0.2, {Size = UDim2.new(1, -16, 0, 0)}, Enum.EasingStyle.Quint)
+						tw(card, 0.2, {Size = UDim2.new(1, 0, 0, cH)}, Enum.EasingStyle.Quint)
 						task.delay(0.22, function()
 							cpFrame.Visible = false
 							cpFrame.Parent = card
 							cpFrame.Position = UDim2.new(0, 8, 0, cH)
-							cpFrame.Size = UDim2.new(1)
+							cpFrame.Size = UDim2.new(1, -16, 0, 0)
 							cpFrame.ZIndex = 50
 							svBox.ZIndex = 52
 							hueBar.ZIndex = 52
@@ -6372,7 +6044,7 @@ end
 				lCard.LayoutOrder = gNext()
 				lCard.ZIndex = 9
 				lCard.Parent = gContent
-				corner(lCard)
+				corner(lCard, 12)
 				strokeInst(lCard, C.Border, 1, 0.55)
 				addClayShadow(lCard, 12)
 
@@ -6381,7 +6053,7 @@ end
 				tick.AnchorPoint = Vector2.new(0, 0.5)
 				tick.BackgroundColor3 = accent
 				tick.Position = UDim2.new(0, 13, 0.5, 0)
-				tick.Size = UDim2.new(0), 1, -18)
+				tick.Size = UDim2.new(0, math.floor(3 * SC), 1, -18)
 				tick.ZIndex = 11
 				tick.Parent = lCard
 				corner(tick, 2)
@@ -6400,7 +6072,7 @@ end
 					ic.BackgroundTransparency = 1
 					ic.AnchorPoint = Vector2.new(0, 0.5)
 					ic.Position = UDim2.new(0, 25, 0.5, 0)
-					ic.Size = UDim2.new(0), 0, math.floor(14 * SC))
+					ic.Size = UDim2.new(0, math.floor(14 * SC), 0, math.floor(14 * SC))
 					ic.Image = iconAsset
 					ic.ImageColor3 = accent
 					ic.ScaleType = Enum.ScaleType.Fit
@@ -6413,7 +6085,7 @@ end
 				noHit(l)
 				l.BackgroundTransparency = 1
 				l.Position = UDim2.new(0, textX, 0, 0)
-				l.Size = UDim2.new(1), 0, 0)
+				l.Size = UDim2.new(1, -(textX + 16), 0, 0)
 				l.AutomaticSize = Enum.AutomaticSize.Y
 				l.Font = Enum.Font.GothamMedium
 				l.TextSize = lc.TextSize or math.floor(13 * SC)
@@ -6436,7 +6108,7 @@ end
 				-- children misbehaves: scale children blow the height up, offset shadows
 				-- push the text to the top.)
 				local function syncLabelH()
-					lCard.Size = UDim2.new(1, 0, 0, math.max(math.floor(34 * SC))))
+					lCard.Size = UDim2.new(1, 0, 0, math.max(math.floor(34 * SC), math.ceil(l.AbsoluteSize.Y)))
 				end
 				l:GetPropertyChangedSignal("AbsoluteSize"):Connect(syncLabelH)
 				task.defer(syncLabelH)
@@ -6460,7 +6132,7 @@ end
 				pCard.LayoutOrder = gNext()
 				pCard.ZIndex = 9
 				pCard.Parent = gContent
-				corner(pCard)
+				corner(pCard, 12)
 				strokeInst(pCard, C.Border, 1, 0.5)
 				addClayShadow(pCard, 12)
 
@@ -6469,7 +6141,7 @@ end
 				stripe.AnchorPoint = Vector2.new(0, 0.5)
 				stripe.BackgroundColor3 = accent
 				stripe.Position = UDim2.new(0, 14, 0.5, 0)
-				stripe.Size = UDim2.new(0), 1, -22)
+				stripe.Size = UDim2.new(0, math.floor(3 * SC), 1, -22)
 				stripe.ZIndex = 11
 				stripe.Parent = pCard
 				corner(stripe, 2)
@@ -6489,7 +6161,7 @@ end
 				noHit(holder)
 				holder.BackgroundTransparency = 1
 				holder.Position = UDim2.new(0, 28, 0, 0)
-				holder.Size = UDim2.new(1)
+				holder.Size = UDim2.new(1, -46, 0, 0)
 				holder.AutomaticSize = Enum.AutomaticSize.Y
 				holder.ZIndex = 10
 				holder.Parent = pCard
@@ -6519,9 +6191,9 @@ end
 						local pIcon = Instance.new("ImageLabel")
 						noHit(pIcon)
 						pIcon.BackgroundTransparency = 1
-						pIcon.AnchorPoint = Vector2.new(0)
+						pIcon.AnchorPoint = Vector2.new(0, 0.5)
 						pIcon.Position = UDim2.new(0, 0, 0, math.floor(8 * SC))
-						pIcon.Size = UDim2.new(0), 0, math.floor(15 * SC))
+						pIcon.Size = UDim2.new(0, math.floor(15 * SC), 0, math.floor(15 * SC))
 						pIcon.Image = iconAsset
 						pIcon.ImageColor3 = accent
 						pIcon.ScaleType = Enum.ScaleType.Fit
@@ -6534,7 +6206,7 @@ end
 					noHit(titleLabel)
 					titleLabel.BackgroundTransparency = 1
 					titleLabel.Position = UDim2.new(0, tX, 0, 0)
-					titleLabel.Size = UDim2.new(1)
+					titleLabel.Size = UDim2.new(1, -tX, 0, 0)
 					titleLabel.AutomaticSize = Enum.AutomaticSize.Y
 					titleLabel.Font = Enum.Font.GothamBold
 					titleLabel.TextSize = FONT_ELEM_NAME
@@ -6566,7 +6238,7 @@ end
 
 				-- Card tracks the text column's measured height (see CreateLabel).
 				local function syncParaH()
-					pCard.Size = UDim2.new(1), math.ceil(holder.AbsoluteSize.Y)))
+					pCard.Size = UDim2.new(1, 0, 0, math.max(math.floor(40 * SC), math.ceil(holder.AbsoluteSize.Y)))
 				end
 				holder:GetPropertyChangedSignal("AbsoluteSize"):Connect(syncParaH)
 				task.defer(syncParaH)
@@ -6599,7 +6271,7 @@ end
 
 				local sepGrad = Instance.new("UIGradient")
 				sepGrad.Transparency = NumberSequence.new({
-					NumberSequenceKeypoint.new(0),
+					NumberSequenceKeypoint.new(0, 1),
 					NumberSequenceKeypoint.new(0.15, 0),
 					NumberSequenceKeypoint.new(0.85, 0),
 					NumberSequenceKeypoint.new(1, 1),
@@ -6625,7 +6297,9 @@ end
 		hideBlur()
 		playSound(Sounds.collapse, 0.12, 0.8)
 		tw(main, 0.35, {
-			Size = UDim2.new(0, 0, 0, 0))
+			Size = UDim2.new(0, 0, 0, 0),
+			GroupTransparency = 1,
+		}, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
 		task.delay(0.4, function()
 			screenGui:Destroy()
 			destroyBlur()
@@ -6638,7 +6312,7 @@ end
 	watermarkFrame.BackgroundColor3 = C.BG
 	watermarkFrame.BackgroundTransparency = 0.08
 	watermarkFrame.Position = UDim2.new(0, 16, 0, 48)
-	watermarkFrame.Size = UDim2.new(0))
+	watermarkFrame.Size = UDim2.new(0, 0, 0, math.floor(26 * SC))
 	watermarkFrame.AutomaticSize = Enum.AutomaticSize.X
 	watermarkFrame.ZIndex = 55
 	watermarkFrame.Visible = true
@@ -6658,7 +6332,7 @@ end
 	noHit(wmText)
 	wmText.BackgroundTransparency = 1
 	wmText.Position = UDim2.new(0, 0, 0, 0)
-	wmText.Size = UDim2.new(0)
+	wmText.Size = UDim2.new(0, 0, 1, 0)
 	wmText.AutomaticSize = Enum.AutomaticSize.X
 	wmText.Font = Enum.Font.GothamBold
 	wmText.TextSize = math.floor(11 * SC)
@@ -7024,7 +6698,7 @@ end
 	keybindViewerFrame.BackgroundColor3 = C.BGAlt
 	keybindViewerFrame.BackgroundTransparency = 0.05
 	keybindViewerFrame.Position = UDim2.new(0.5, 0, 0.5, 0)
-	keybindViewerFrame.Size = UDim2.new(0), 0, math.floor(400 * SC))
+	keybindViewerFrame.Size = UDim2.new(0, math.floor(320 * SC), 0, math.floor(400 * SC))
 	keybindViewerFrame.ZIndex = 90
 	keybindViewerFrame.Visible = false
 	keybindViewerFrame.Parent = screenGui
@@ -7047,7 +6721,7 @@ end
 	noHit(kbvSep)
 	kbvSep.BackgroundColor3 = C.Border
 	kbvSep.BackgroundTransparency = 0.5
-	kbvSep.Size = UDim2.new(1)
+	kbvSep.Size = UDim2.new(1, -24, 0, 1)
 	kbvSep.Position = UDim2.new(0, 12, 0, math.floor(42 * SC))
 	kbvSep.ZIndex = 91
 	kbvSep.Parent = keybindViewerFrame
@@ -7055,9 +6729,9 @@ end
 	local kbvScroll = Instance.new("ScrollingFrame")
 	noHit(kbvScroll)
 	kbvScroll.BackgroundTransparency = 1
-	kbvScroll.Position = UDim2.new(0))
+	kbvScroll.Position = UDim2.new(0, 0, 0, math.floor(48 * SC))
 	kbvScroll.Size = UDim2.new(1, 0, 1, -math.floor(48 * SC))
-	kbvScroll.CanvasSize = UDim2.new(0)
+	kbvScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
 	kbvScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	kbvScroll.ScrollingDirection = Enum.ScrollingDirection.Y
 	kbvScroll.ScrollBarThickness = 3
@@ -7072,7 +6746,7 @@ end
 	kbvClose.AnchorPoint = Vector2.new(1, 0)
 	kbvClose.BackgroundTransparency = 1
 	kbvClose.Position = UDim2.new(1, -10, 0, 8)
-	kbvClose.Size = UDim2.new(0), 0, math.floor(28 * SC))
+	kbvClose.Size = UDim2.new(0, math.floor(28 * SC), 0, math.floor(28 * SC))
 	kbvClose.Text = "X"
 	kbvClose.Font = Enum.Font.GothamBold
 	kbvClose.TextSize = math.floor(16 * SC)
@@ -7083,7 +6757,7 @@ end
 	kbvClose.MouseButton1Click:Connect(function()
 		keybindViewerVisible = false
 		playSound(Sounds.collapse, 0.06, 1.2)
-		tw(keybindViewerFrame, 0.25, {Size = UDim2.new(0, math.floor(320 * SC), 0, 0))
+		tw(keybindViewerFrame, 0.25, {Size = UDim2.new(0, math.floor(320 * SC), 0, 0), GroupTransparency = 1}, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
 		task.delay(0.3, function()
 			keybindViewerFrame.Visible = false
 			keybindViewerFrame.GroupTransparency = 0
@@ -7112,7 +6786,7 @@ end
 			return
 		end
 
-		for i) do
+		for i, entry in ipairs(entries) do
 			local row = Instance.new("Frame")
 			noHit(row)
 			row.BackgroundColor3 = C.Surface
@@ -7121,14 +6795,14 @@ end
 			row.LayoutOrder = i
 			row.ZIndex = 92
 			row.Parent = kbvScroll
-			corner(row)
+			corner(row, 8)
 
 			local keyBadge = Instance.new("Frame")
 			noHit(keyBadge)
 			keyBadge.AnchorPoint = Vector2.new(1, 0.5)
 			keyBadge.BackgroundColor3 = C.AccentSub
 			keyBadge.Position = UDim2.new(1, -8, 0.5, 0)
-			keyBadge.Size = UDim2.new(0), 0, math.floor(22 * SC))
+			keyBadge.Size = UDim2.new(0, math.floor(60 * SC), 0, math.floor(22 * SC))
 			keyBadge.ZIndex = 93
 			keyBadge.Parent = row
 			corner(keyBadge, 6)
@@ -7148,7 +6822,7 @@ end
 			local nameL = Instance.new("TextLabel")
 			noHit(nameL)
 			nameL.BackgroundTransparency = 1
-			nameL.Position = UDim2.new(0)
+			nameL.Position = UDim2.new(0, 10, 0, 0)
 			nameL.Size = UDim2.new(0.6, 0, 1, 0)
 			nameL.Font = Enum.Font.GothamMedium
 			nameL.TextSize = math.floor(11 * SC)
@@ -7166,15 +6840,15 @@ end
 		keybindViewerVisible = true
 		refreshKeybindViewer()
 		keybindViewerFrame.Visible = true
-		keybindViewerFrame.Size = UDim2.new(0), 0, 0)
+		keybindViewerFrame.Size = UDim2.new(0, math.floor(320 * SC), 0, 0)
 		playSound(Sounds.expand, 0.08, 1.0)
-		tw(keybindViewerFrame, 0.35, {Size = UDim2.new(0, math.floor(320 * SC), 0, math.floor(400 * SC))})
+		tw(keybindViewerFrame, 0.35, {Size = UDim2.new(0, math.floor(320 * SC), 0, math.floor(400 * SC))}, Enum.EasingStyle.Back)
 	end
 
 	function W:HideKeybindViewer()
 		keybindViewerVisible = false
 		playSound(Sounds.collapse, 0.06, 1.2)
-		tw(keybindViewerFrame, 0.25, {Size = UDim2.new(0, math.floor(320 * SC), 0, 0)})
+		tw(keybindViewerFrame, 0.25, {Size = UDim2.new(0, math.floor(320 * SC), 0, 0)}, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
 		task.delay(0.3, function()
 			keybindViewerFrame.Visible = false
 		end)
@@ -7215,7 +6889,7 @@ end
 				badge._label.Text = tostring(count)
 				if badge._lastCount ~= count then
 					springBounce(badge, "Size",
-						UDim2.new(0, math.floor(18 * SC), 0, math.floor(14 * SC)))
+						UDim2.new(0, math.floor(18 * SC), 0, math.floor(14 * SC)), 1.2)
 					badge._lastCount = count
 				end
 			else
@@ -7239,7 +6913,7 @@ end
 	tooltipFrame.ZIndex = 250
 	tooltipFrame.Visible = false
 	tooltipFrame.Parent = screenGui
-	corner(tooltipFrame)
+	corner(tooltipFrame, 8)
 	strokeInst(tooltipFrame, C.Border, 1, 0.4)
 	addClayShadow(tooltipFrame, 8)
 
@@ -7254,7 +6928,7 @@ end
 	tooltipLabel.TextTransparency = 0.1
 	tooltipLabel.ZIndex = 251
 	tooltipLabel.Parent = tooltipFrame
-	pad(tooltipLabel)
+	pad(tooltipLabel, 4, 4, 10, 10)
 
 	local tooltipVisible = false
 	local tooltipTarget = nil
@@ -7292,11 +6966,11 @@ end
 	local miniMode = false
 	local miniFrame = Instance.new("CanvasGroup")
 	noHit(miniFrame)
-	miniFrame.AnchorPoint = Vector2.new(0.5)
+	miniFrame.AnchorPoint = Vector2.new(0.5, 0)
 	miniFrame.BackgroundColor3 = C.BG
 	miniFrame.BackgroundTransparency = 0.1
 	miniFrame.Position = UDim2.new(0.5, 0, 0, 16)
-	miniFrame.Size = UDim2.new(0), 0, math.floor(36 * SC))
+	miniFrame.Size = UDim2.new(0, math.floor(160 * SC), 0, math.floor(36 * SC))
 	miniFrame.ZIndex = 60
 	miniFrame.Visible = false
 	miniFrame.Parent = screenGui
@@ -7310,13 +6984,13 @@ end
 	miniAccent.Size = UDim2.new(1, 0, 0, 2)
 	miniAccent.ZIndex = 61
 	miniAccent.Parent = miniFrame
-	corner(miniAccent)
+	corner(miniAccent, 12)
 
 	local miniText = Instance.new("TextLabel")
 	noHit(miniText)
 	miniText.BackgroundTransparency = 1
 	miniText.Position = UDim2.new(0, 12, 0, 0)
-	miniText.Size = UDim2.new(1)
+	miniText.Size = UDim2.new(1, -48, 1, 0)
 	miniText.Font = Enum.Font.GothamBold
 	miniText.TextSize = math.floor(12 * SC)
 	miniText.Text = title
@@ -7329,7 +7003,7 @@ end
 	miniExpandBtn.AnchorPoint = Vector2.new(1, 0.5)
 	miniExpandBtn.BackgroundColor3 = C.Surface
 	miniExpandBtn.Position = UDim2.new(1, -8, 0.5, 0)
-	miniExpandBtn.Size = UDim2.new(0), 0, math.floor(22 * SC))
+	miniExpandBtn.Size = UDim2.new(0, math.floor(28 * SC), 0, math.floor(22 * SC))
 	miniExpandBtn.Text = "+"
 	miniExpandBtn.Font = Enum.Font.GothamBold
 	miniExpandBtn.TextSize = math.floor(10 * SC)
@@ -7352,7 +7026,7 @@ end
 	miniCountDot.AnchorPoint = Vector2.new(0, 0.5)
 	miniCountDot.BackgroundColor3 = C.Ok
 	miniCountDot.Position = UDim2.new(0, math.floor(130 * SC), 0.5, 0)
-	miniCountDot.Size = UDim2.new(0), 0, math.floor(8 * SC))
+	miniCountDot.Size = UDim2.new(0, math.floor(8 * SC), 0, math.floor(8 * SC))
 	miniCountDot.ZIndex = 62
 	miniCountDot.Visible = false
 	miniCountDot.Parent = miniFrame
@@ -7408,7 +7082,7 @@ end
 	playerHudFrame.BackgroundColor3 = C.BG
 	playerHudFrame.BackgroundTransparency = 0.12
 	playerHudFrame.Position = UDim2.new(0, 16, 1, -16)
-	playerHudFrame.Size = UDim2.new(0), 0, math.floor(75 * SC))
+	playerHudFrame.Size = UDim2.new(0, math.floor(180 * SC), 0, math.floor(75 * SC))
 	playerHudFrame.ZIndex = 55
 	playerHudFrame.Visible = false
 	playerHudFrame.Parent = screenGui
@@ -7422,13 +7096,13 @@ end
 	hudAccent.Size = UDim2.new(1, 0, 0, 2)
 	hudAccent.ZIndex = 56
 	hudAccent.Parent = playerHudFrame
-	corner(hudAccent)
+	corner(hudAccent, 14)
 
 	local hudName = Instance.new("TextLabel")
 	noHit(hudName)
 	hudName.BackgroundTransparency = 1
 	hudName.Position = UDim2.new(0, 14, 0, 8)
-	hudName.Size = UDim2.new(1))
+	hudName.Size = UDim2.new(1, -28, 0, math.floor(18 * SC))
 	hudName.Font = Enum.Font.GothamBold
 	hudName.TextSize = math.floor(13 * SC)
 	hudName.Text = "Player"
@@ -7441,7 +7115,7 @@ end
 	noHit(hudHealthBG)
 	hudHealthBG.BackgroundColor3 = C.Surface
 	hudHealthBG.Position = UDim2.new(0, 14, 0, math.floor(30 * SC))
-	hudHealthBG.Size = UDim2.new(1))
+	hudHealthBG.Size = UDim2.new(1, -28, 0, math.floor(8 * SC))
 	hudHealthBG.ZIndex = 56
 	hudHealthBG.Parent = playerHudFrame
 	corner(hudHealthBG, 4)
@@ -7452,13 +7126,13 @@ end
 	hudHealthFill.Size = UDim2.new(1, 0, 1, 0)
 	hudHealthFill.ZIndex = 57
 	hudHealthFill.Parent = hudHealthBG
-	corner(hudHealthFill)
+	corner(hudHealthFill, 4)
 
 	local hudHealthText = Instance.new("TextLabel")
 	noHit(hudHealthText)
 	hudHealthText.BackgroundTransparency = 1
 	hudHealthText.Position = UDim2.new(0, 14, 0, math.floor(42 * SC))
-	hudHealthText.Size = UDim2.new(1))
+	hudHealthText.Size = UDim2.new(1, -28, 0, math.floor(14 * SC))
 	hudHealthText.Font = Enum.Font.GothamMedium
 	hudHealthText.TextSize = math.floor(10 * SC)
 	hudHealthText.Text = "HP: 100/100"
@@ -7471,7 +7145,7 @@ end
 	noHit(hudPosText)
 	hudPosText.BackgroundTransparency = 1
 	hudPosText.Position = UDim2.new(0, 14, 0, math.floor(58 * SC))
-	hudPosText.Size = UDim2.new(1))
+	hudPosText.Size = UDim2.new(1, -28, 0, math.floor(14 * SC))
 	hudPosText.Font = Enum.Font.GothamMedium
 	hudPosText.TextSize = math.floor(10 * SC)
 	hudPosText.Text = "Pos: 0, 0, 0"
@@ -7484,7 +7158,7 @@ end
 	noHit(hudSpeedText)
 	hudSpeedText.BackgroundTransparency = 1
 	hudSpeedText.Position = UDim2.new(0, 14, 0, math.floor(72 * SC))
-	hudSpeedText.Size = UDim2.new(1))
+	hudSpeedText.Size = UDim2.new(1, -28, 0, math.floor(14 * SC))
 	hudSpeedText.Font = Enum.Font.GothamMedium
 	hudSpeedText.TextSize = math.floor(10 * SC)
 	hudSpeedText.Text = "Speed: 16"
@@ -7526,7 +7200,7 @@ end
 				local rootPart = char:FindFirstChild("HumanoidRootPart")
 				if rootPart then
 					local pos = rootPart.Position
-					hudPosText.Text = "Pos: " .. math.floor(pos.X) .. ") .. ", " .. math.floor(pos.Z)
+					hudPosText.Text = "Pos: " .. math.floor(pos.X) .. ", " .. math.floor(pos.Y) .. ", " .. math.floor(pos.Z)
 				end
 			end
 
@@ -7548,7 +7222,7 @@ end
 	quickBarFrame.BackgroundColor3 = C.BG
 	quickBarFrame.BackgroundTransparency = 0.1
 	quickBarFrame.Position = UDim2.new(0.5, 0, 1, -16)
-	quickBarFrame.Size = UDim2.new(0))
+	quickBarFrame.Size = UDim2.new(0, 0, 0, math.floor(36 * SC))
 	quickBarFrame.AutomaticSize = Enum.AutomaticSize.X
 	local qbSizeC = Instance.new("UISizeConstraint")
 	qbSizeC.MaxSize = Vector2.new(math.floor(500 * SC), math.floor(36 * SC))
@@ -7572,7 +7246,7 @@ end
 		btn.ZIndex = 57
 		btn.LayoutOrder = #W._quickActions + 1
 		btn.Parent = quickBarFrame
-		corner(btn)
+		corner(btn, 8)
 
 		local iconAsset = cfg.Icon and getIconAsset(cfg.Icon)
 		if iconAsset then
@@ -7581,7 +7255,7 @@ end
 			ico.BackgroundTransparency = 1
 			ico.AnchorPoint = Vector2.new(0.5, 0.5)
 			ico.Position = UDim2.new(0.5, 0, 0.5, 0)
-			ico.Size = UDim2.new(0), 0, math.floor(16 * SC))
+			ico.Size = UDim2.new(0, math.floor(16 * SC), 0, math.floor(16 * SC))
 			ico.Image = iconAsset
 			ico.ImageColor3 = C.Accent
 			ico.ScaleType = Enum.ScaleType.Fit
@@ -7619,7 +7293,7 @@ end
 	changelogFrame.BackgroundColor3 = C.BGAlt
 	changelogFrame.BackgroundTransparency = 0.03
 	changelogFrame.Position = UDim2.new(0.5, 0, 0.5, 0)
-	changelogFrame.Size = UDim2.new(0), 0, math.floor(450 * SC))
+	changelogFrame.Size = UDim2.new(0, math.floor(380 * SC), 0, math.floor(450 * SC))
 	changelogFrame.ZIndex = 95
 	changelogFrame.Visible = false
 	changelogFrame.Parent = screenGui
@@ -7639,10 +7313,10 @@ end
 	clHeader.Parent = changelogFrame
 
 	local clClose = Instance.new("TextButton")
-	clClose.AnchorPoint = Vector2.new(1)
+	clClose.AnchorPoint = Vector2.new(1, 0)
 	clClose.BackgroundTransparency = 1
 	clClose.Position = UDim2.new(1, -10, 0, 8)
-	clClose.Size = UDim2.new(0), 0, math.floor(28 * SC))
+	clClose.Size = UDim2.new(0, math.floor(28 * SC), 0, math.floor(28 * SC))
 	clClose.Text = "X"
 	clClose.Font = Enum.Font.GothamBold
 	clClose.TextSize = math.floor(16 * SC)
@@ -7664,7 +7338,7 @@ end
 	clSep.BackgroundColor3 = C.Border
 	clSep.BackgroundTransparency = 0.5
 	clSep.Size = UDim2.new(1, -24, 0, 1)
-	clSep.Position = UDim2.new(0))
+	clSep.Position = UDim2.new(0, 12, 0, math.floor(44 * SC))
 	clSep.ZIndex = 96
 	clSep.Parent = changelogFrame
 
@@ -7672,7 +7346,7 @@ end
 	noHit(clScroll)
 	clScroll.BackgroundTransparency = 1
 	clScroll.Position = UDim2.new(0, 0, 0, math.floor(50 * SC))
-	clScroll.Size = UDim2.new(1))
+	clScroll.Size = UDim2.new(1, 0, 1, -math.floor(50 * SC))
 	clScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
 	clScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	clScroll.ScrollingDirection = Enum.ScrollingDirection.Y
@@ -7681,7 +7355,7 @@ end
 	clScroll.ScrollBarImageTransparency = 0.5
 	clScroll.ZIndex = 96
 	clScroll.Parent = changelogFrame
-	pad(clScroll)
+	pad(clScroll, 8, 8, 16, 16)
 	uiList(clScroll, 8, Enum.FillDirection.Vertical)
 
 	function W:ShowChangelog(entries)
@@ -7699,13 +7373,13 @@ end
 			versionFrame.LayoutOrder = i * 10
 			versionFrame.ZIndex = 97
 			versionFrame.Parent = clScroll
-			corner(versionFrame)
+			corner(versionFrame, 8)
 
 			local versionLabel = Instance.new("TextLabel")
 			noHit(versionLabel)
 			versionLabel.BackgroundTransparency = 1
 			versionLabel.Position = UDim2.new(0, 10, 0, 0)
-			versionLabel.Size = UDim2.new(0.5)
+			versionLabel.Size = UDim2.new(0.5, 0, 1, 0)
 			versionLabel.Font = Enum.Font.GothamBold
 			versionLabel.TextSize = math.floor(12 * SC)
 			versionLabel.Text = entry.Version or ""
@@ -7719,7 +7393,7 @@ end
 			dateLabel.BackgroundTransparency = 1
 			dateLabel.AnchorPoint = Vector2.new(1, 0)
 			dateLabel.Position = UDim2.new(1, -10, 0, 0)
-			dateLabel.Size = UDim2.new(0.4)
+			dateLabel.Size = UDim2.new(0.4, 0, 1, 0)
 			dateLabel.Font = Enum.Font.GothamMedium
 			dateLabel.TextSize = math.floor(10 * SC)
 			dateLabel.Text = entry.Date or ""
@@ -7750,7 +7424,7 @@ end
 
 		changelogFrame.Visible = true
 		changelogFrame.GroupTransparency = 1
-		playSound(Sounds.expand)
+		playSound(Sounds.expand, 0.08, 1.0)
 		tw(changelogFrame, 0.3, {GroupTransparency = 0}, Enum.EasingStyle.Quart)
 	end
 
@@ -7798,7 +7472,7 @@ end
 	notifHistoryFrame.BackgroundColor3 = C.BGAlt
 	notifHistoryFrame.BackgroundTransparency = 0.03
 	notifHistoryFrame.Position = UDim2.new(0.5, 0, 0.5, 0)
-	notifHistoryFrame.Size = UDim2.new(0), 0, math.floor(400 * SC))
+	notifHistoryFrame.Size = UDim2.new(0, math.floor(340 * SC), 0, math.floor(400 * SC))
 	notifHistoryFrame.ZIndex = 95
 	notifHistoryFrame.Visible = false
 	notifHistoryFrame.Parent = screenGui
@@ -7818,10 +7492,10 @@ end
 	nhHeader.Parent = notifHistoryFrame
 
 	local nhClose = Instance.new("TextButton")
-	nhClose.AnchorPoint = Vector2.new(1)
+	nhClose.AnchorPoint = Vector2.new(1, 0)
 	nhClose.BackgroundTransparency = 1
 	nhClose.Position = UDim2.new(1, -10, 0, 8)
-	nhClose.Size = UDim2.new(0), 0, math.floor(28 * SC))
+	nhClose.Size = UDim2.new(0, math.floor(28 * SC), 0, math.floor(28 * SC))
 	nhClose.Text = "X"
 	nhClose.Font = Enum.Font.GothamBold
 	nhClose.TextSize = math.floor(16 * SC)
@@ -7842,7 +7516,7 @@ end
 	noHit(nhScroll)
 	nhScroll.BackgroundTransparency = 1
 	nhScroll.Position = UDim2.new(0, 0, 0, math.floor(48 * SC))
-	nhScroll.Size = UDim2.new(1))
+	nhScroll.Size = UDim2.new(1, 0, 1, -math.floor(48 * SC))
 	nhScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
 	nhScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	nhScroll.ScrollingDirection = Enum.ScrollingDirection.Y
@@ -7851,7 +7525,7 @@ end
 	nhScroll.ScrollBarImageTransparency = 0.5
 	nhScroll.ZIndex = 96
 	nhScroll.Parent = notifHistoryFrame
-	pad(nhScroll)
+	pad(nhScroll, 4, 8, 12, 12)
 	uiList(nhScroll, 4, Enum.FillDirection.Vertical)
 
 	function W:ShowNotifHistory()
@@ -7877,13 +7551,13 @@ end
 			row.LayoutOrder = #history - i + 1
 			row.ZIndex = 97
 			row.Parent = nhScroll
-			corner(row)
+			corner(row, 8)
 
 			local typeStripe = Instance.new("Frame")
 			noHit(typeStripe)
 			typeStripe.BackgroundColor3 = typeColors[entry.Type] or C.Info
 			typeStripe.Position = UDim2.new(0, 0, 0, 0)
-			typeStripe.Size = UDim2.new(1)
+			typeStripe.Size = UDim2.new(1, 0, 0, 2)
 			typeStripe.ZIndex = 98
 			typeStripe.Parent = row
 			corner(typeStripe, 8)
@@ -7893,7 +7567,7 @@ end
 			timeL.BackgroundTransparency = 1
 			timeL.AnchorPoint = Vector2.new(1, 0)
 			timeL.Position = UDim2.new(1, -8, 0, 4)
-			timeL.Size = UDim2.new(0)
+			timeL.Size = UDim2.new(0, 50, 0, 14)
 			timeL.Font = Enum.Font.Code
 			timeL.TextSize = math.floor(9 * SC)
 			timeL.Text = entry.Time
@@ -7906,7 +7580,7 @@ end
 			noHit(titleL)
 			titleL.BackgroundTransparency = 1
 			titleL.Position = UDim2.new(0, 12, 0, 4)
-			titleL.Size = UDim2.new(0.7)
+			titleL.Size = UDim2.new(0.7, 0, 0, 16)
 			titleL.Font = Enum.Font.GothamBold
 			titleL.TextSize = math.floor(11 * SC)
 			titleL.Text = entry.Title
@@ -7920,7 +7594,7 @@ end
 			noHit(contentL)
 			contentL.BackgroundTransparency = 1
 			contentL.Position = UDim2.new(0, 12, 0, 22)
-			contentL.Size = UDim2.new(1)
+			contentL.Size = UDim2.new(1, -24, 0, 16)
 			contentL.Font = Enum.Font.GothamMedium
 			contentL.TextSize = math.floor(10 * SC)
 			contentL.Text = entry.Content
@@ -7991,7 +7665,7 @@ end
 	fpsGraphFrame.BackgroundColor3 = C.BGAlt
 	fpsGraphFrame.BackgroundTransparency = 0.1
 	fpsGraphFrame.Position = UDim2.new(0, 16, 0, math.floor(52 * SC))
-	fpsGraphFrame.Size = UDim2.new(0), 0, math.floor(30 * SC))
+	fpsGraphFrame.Size = UDim2.new(0, math.floor(120 * SC), 0, math.floor(30 * SC))
 	fpsGraphFrame.ZIndex = 55
 	fpsGraphFrame.Visible = false
 	fpsGraphFrame.ClipsDescendants = true
@@ -8010,7 +7684,7 @@ end
 		bar.BackgroundTransparency = 0.3
 		bar.AnchorPoint = Vector2.new(0, 1)
 		bar.Position = UDim2.new((i - 1) / FPS_GRAPH_BARS, 0, 1, -2)
-		bar.Size = UDim2.new(1 / FPS_GRAPH_BARS)
+		bar.Size = UDim2.new(1 / FPS_GRAPH_BARS, -1, 0.5, 0)
 		bar.ZIndex = 56
 		bar.Parent = fpsGraphFrame
 		fpsGraphBars[i] = bar
@@ -8020,7 +7694,7 @@ end
 	noHit(fpsGraphLabel)
 	fpsGraphLabel.BackgroundTransparency = 1
 	fpsGraphLabel.Position = UDim2.new(0, 4, 0, 1)
-	fpsGraphLabel.Size = UDim2.new(1)
+	fpsGraphLabel.Size = UDim2.new(1, -8, 0, 12)
 	fpsGraphLabel.Font = Enum.Font.Code
 	fpsGraphLabel.TextSize = math.floor(8 * SC)
 	fpsGraphLabel.Text = "FPS"
@@ -8068,10 +7742,10 @@ end
 
 	local crosshairFrame = Instance.new("Frame")
 	noHit(crosshairFrame)
-	crosshairFrame.AnchorPoint = Vector2.new(0.5)
+	crosshairFrame.AnchorPoint = Vector2.new(0.5, 0.5)
 	crosshairFrame.BackgroundTransparency = 1
 	crosshairFrame.Position = UDim2.new(0.5, 0, 0.5, 0)
-	crosshairFrame.Size = UDim2.new(0), 0, math.floor(40 * SC))
+	crosshairFrame.Size = UDim2.new(0, math.floor(40 * SC), 0, math.floor(40 * SC))
 	crosshairFrame.ZIndex = 50
 	crosshairFrame.Visible = false
 	crosshairFrame.Parent = screenGui
@@ -8086,7 +7760,7 @@ end
 	chTop.AnchorPoint = Vector2.new(0.5, 1)
 	chTop.BackgroundColor3 = chColor
 	chTop.Position = UDim2.new(0.5, 0, 0.5, -chGap)
-	chTop.Size = UDim2.new(0)
+	chTop.Size = UDim2.new(0, chThick, 0, chSize)
 	chTop.ZIndex = 51
 	chTop.Parent = crosshairFrame
 
@@ -8095,7 +7769,7 @@ end
 	chBot.AnchorPoint = Vector2.new(0.5, 0)
 	chBot.BackgroundColor3 = chColor
 	chBot.Position = UDim2.new(0.5, 0, 0.5, chGap)
-	chBot.Size = UDim2.new(0)
+	chBot.Size = UDim2.new(0, chThick, 0, chSize)
 	chBot.ZIndex = 51
 	chBot.Parent = crosshairFrame
 
@@ -8104,7 +7778,7 @@ end
 	chLeft.AnchorPoint = Vector2.new(1, 0.5)
 	chLeft.BackgroundColor3 = chColor
 	chLeft.Position = UDim2.new(0.5, -chGap, 0.5, 0)
-	chLeft.Size = UDim2.new(0)
+	chLeft.Size = UDim2.new(0, chSize, 0, chThick)
 	chLeft.ZIndex = 51
 	chLeft.Parent = crosshairFrame
 
@@ -8113,7 +7787,7 @@ end
 	chRight.AnchorPoint = Vector2.new(0, 0.5)
 	chRight.BackgroundColor3 = chColor
 	chRight.Position = UDim2.new(0.5, chGap, 0.5, 0)
-	chRight.Size = UDim2.new(0)
+	chRight.Size = UDim2.new(0, chSize, 0, chThick)
 	chRight.ZIndex = 51
 	chRight.Parent = crosshairFrame
 
@@ -8122,7 +7796,7 @@ end
 	chDot.AnchorPoint = Vector2.new(0.5, 0.5)
 	chDot.BackgroundColor3 = chColor
 	chDot.Position = UDim2.new(0.5, 0, 0.5, 0)
-	chDot.Size = UDim2.new(0)
+	chDot.Size = UDim2.new(0, chThick + 1, 0, chThick + 1)
 	chDot.ZIndex = 52
 	chDot.Parent = crosshairFrame
 	corner(chDot, 99)
@@ -8145,23 +7819,23 @@ end
 		local gp = math.floor(gap * SC)
 		local th = math.floor(thickness * SC)
 		chTop.Size = UDim2.new(0, th, 0, sz)
-		chTop.Position = UDim2.new(0.5)
+		chTop.Position = UDim2.new(0.5, 0, 0.5, -gp)
 		chBot.Size = UDim2.new(0, th, 0, sz)
-		chBot.Position = UDim2.new(0.5)
+		chBot.Position = UDim2.new(0.5, 0, 0.5, gp)
 		chLeft.Size = UDim2.new(0, sz, 0, th)
-		chLeft.Position = UDim2.new(0.5)
+		chLeft.Position = UDim2.new(0.5, -gp, 0.5, 0)
 		chRight.Size = UDim2.new(0, sz, 0, th)
-		chRight.Position = UDim2.new(0.5)
+		chRight.Position = UDim2.new(0.5, gp, 0.5, 0)
 		chDot.Size = UDim2.new(0, th + 1, 0, th + 1)
 	end
 
 	local perfFrame = Instance.new("Frame")
 	noHit(perfFrame)
-	perfFrame.AnchorPoint = Vector2.new(1)
+	perfFrame.AnchorPoint = Vector2.new(1, 1)
 	perfFrame.BackgroundColor3 = C.BG
 	perfFrame.BackgroundTransparency = 0.12
 	perfFrame.Position = UDim2.new(1, -16, 1, -16)
-	perfFrame.Size = UDim2.new(0), 0, math.floor(65 * SC))
+	perfFrame.Size = UDim2.new(0, math.floor(160 * SC), 0, math.floor(65 * SC))
 	perfFrame.ZIndex = 55
 	perfFrame.Visible = false
 	perfFrame.Parent = screenGui
@@ -8172,7 +7846,7 @@ end
 	noHit(perfTitle)
 	perfTitle.BackgroundTransparency = 1
 	perfTitle.Position = UDim2.new(0, 10, 0, 4)
-	perfTitle.Size = UDim2.new(1)
+	perfTitle.Size = UDim2.new(1, -20, 0, 16)
 	perfTitle.Font = Enum.Font.GothamBold
 	perfTitle.TextSize = math.floor(10 * SC)
 	perfTitle.Text = "Performance"
@@ -8185,7 +7859,7 @@ end
 	noHit(perfMemory)
 	perfMemory.BackgroundTransparency = 1
 	perfMemory.Position = UDim2.new(0, 10, 0, 22)
-	perfMemory.Size = UDim2.new(1)
+	perfMemory.Size = UDim2.new(1, -20, 0, 14)
 	perfMemory.Font = Enum.Font.Code
 	perfMemory.TextSize = math.floor(10 * SC)
 	perfMemory.Text = "Memory: 0 MB"
@@ -8198,7 +7872,7 @@ end
 	noHit(perfHeartbeat)
 	perfHeartbeat.BackgroundTransparency = 1
 	perfHeartbeat.Position = UDim2.new(0, 10, 0, 38)
-	perfHeartbeat.Size = UDim2.new(1)
+	perfHeartbeat.Size = UDim2.new(1, -20, 0, 14)
 	perfHeartbeat.Font = Enum.Font.Code
 	perfHeartbeat.TextSize = math.floor(10 * SC)
 	perfHeartbeat.Text = "Heartbeat: 0ms"
@@ -8211,7 +7885,7 @@ end
 	noHit(perfInstances)
 	perfInstances.BackgroundTransparency = 1
 	perfInstances.Position = UDim2.new(0, 10, 0, 54)
-	perfInstances.Size = UDim2.new(1)
+	perfInstances.Size = UDim2.new(1, -20, 0, 14)
 	perfInstances.Font = Enum.Font.Code
 	perfInstances.TextSize = math.floor(10 * SC)
 	perfInstances.Text = "Instances: 0"
@@ -8286,11 +7960,11 @@ end
 		overlay.Parent = screenGui
 
 		local dialog = Instance.new("Frame")
-		dialog.AnchorPoint = Vector2.new(0.5)
+		dialog.AnchorPoint = Vector2.new(0.5, 0.5)
 		dialog.BackgroundColor3 = C.BGAlt
 		dialog.BackgroundTransparency = 0.03
 		dialog.Position = UDim2.new(0.5, 0, 0.5, 0)
-		dialog.Size = UDim2.new(0), 0, 0)
+		dialog.Size = UDim2.new(0, math.floor(280 * SC), 0, 0)
 		dialog.ZIndex = 151
 		dialog.ClipsDescendants = true
 		dialog.Parent = screenGui
@@ -8312,7 +7986,7 @@ end
 		local dMsg = Instance.new("TextLabel")
 		noHit(dMsg)
 		dMsg.BackgroundTransparency = 1
-		dMsg.Position = UDim2.new(0))
+		dMsg.Position = UDim2.new(0, 16, 0, math.floor(36 * SC))
 		dMsg.Size = UDim2.new(1, -32, 0, math.floor(40 * SC))
 		dMsg.Font = Enum.Font.GothamMedium
 		dMsg.TextSize = math.floor(12 * SC)
@@ -8325,11 +7999,11 @@ end
 		local btnRow = Instance.new("Frame")
 		noHit(btnRow)
 		btnRow.BackgroundTransparency = 1
-		btnRow.Position = UDim2.new(0))
+		btnRow.Position = UDim2.new(0, 16, 0, math.floor(82 * SC))
 		btnRow.Size = UDim2.new(1, -32, 0, math.floor(32 * SC))
 		btnRow.ZIndex = 152
 		btnRow.Parent = dialog
-		uiList(btnRow)
+		uiList(btnRow, 8, Enum.FillDirection.Horizontal, Enum.HorizontalAlignment.Center)
 
 		local cancelBtn = Instance.new("TextButton")
 		cancelBtn.BackgroundColor3 = C.Surface
@@ -8341,7 +8015,7 @@ end
 		cancelBtn.AutoButtonColor = false
 		cancelBtn.ZIndex = 153
 		cancelBtn.Parent = btnRow
-		corner(cancelBtn)
+		corner(cancelBtn, 8)
 
 		local confirmBtn = Instance.new("TextButton")
 		confirmBtn.BackgroundColor3 = opts.Type == "danger" and C.Err or C.Ok
@@ -8349,21 +8023,21 @@ end
 		confirmBtn.Text = opts.ConfirmText or "Confirm"
 		confirmBtn.Font = Enum.Font.GothamBold
 		confirmBtn.TextSize = math.floor(12 * SC)
-		confirmBtn.TextColor3 = Color3.new(1)
+		confirmBtn.TextColor3 = Color3.new(1, 1, 1)
 		confirmBtn.AutoButtonColor = false
 		confirmBtn.ZIndex = 153
 		confirmBtn.Parent = btnRow
 		corner(confirmBtn, 8)
 
 		playSound(Sounds.expand, 0.08, 1.1)
-		tw(dialog, 0.3, {Size = UDim2.new(0, math.floor(280 * SC), 0, math.floor(124 * SC))})
+		tw(dialog, 0.3, {Size = UDim2.new(0, math.floor(280 * SC), 0, math.floor(124 * SC))}, Enum.EasingStyle.Back)
 
 		local function closeDialog(result)
 			if dialogDone then return end
 			dialogDone = true
 			confirmed = result
 			playSound(Sounds.collapse, 0.06, 1.2)
-			tw(dialog, 0.2, {Size = UDim2.new(0, math.floor(280 * SC), 0, 0)})
+			tw(dialog, 0.2, {Size = UDim2.new(0, math.floor(280 * SC), 0, 0)}, Enum.EasingStyle.Quint)
 			tw(overlay, 0.2, {BackgroundTransparency = 1})
 			task.delay(0.25, function()
 				overlay:Destroy()
@@ -8392,7 +8066,7 @@ end
 		progFrame.BackgroundColor3 = C.BGAlt
 		progFrame.BackgroundTransparency = 0.05
 		progFrame.Position = UDim2.new(0.5, 0, 0, 16)
-		progFrame.Size = UDim2.new(0), 0, math.floor(48 * SC))
+		progFrame.Size = UDim2.new(0, math.floor(260 * SC), 0, math.floor(48 * SC))
 		progFrame.ZIndex = 80
 		progFrame.Parent = screenGui
 		corner(progFrame, 12)
@@ -8403,7 +8077,7 @@ end
 		noHit(progText)
 		progText.BackgroundTransparency = 1
 		progText.Position = UDim2.new(0, 14, 0, 4)
-		progText.Size = UDim2.new(1)
+		progText.Size = UDim2.new(1, -28, 0, 18)
 		progText.Font = Enum.Font.GothamBold
 		progText.TextSize = math.floor(11 * SC)
 		progText.Text = text
@@ -8416,7 +8090,7 @@ end
 		noHit(progBarBG)
 		progBarBG.BackgroundColor3 = C.Surface
 		progBarBG.Position = UDim2.new(0, 14, 0, 28)
-		progBarBG.Size = UDim2.new(1))
+		progBarBG.Size = UDim2.new(1, -28, 0, math.floor(8 * SC))
 		progBarBG.ZIndex = 81
 		progBarBG.Parent = progFrame
 		corner(progBarBG, 4)
@@ -8427,14 +8101,14 @@ end
 		progBarFill.Size = UDim2.new(0, 0, 1, 0)
 		progBarFill.ZIndex = 82
 		progBarFill.Parent = progBarBG
-		corner(progBarFill)
+		corner(progBarFill, 4)
 
 		local percentLabel = Instance.new("TextLabel")
 		noHit(percentLabel)
 		percentLabel.BackgroundTransparency = 1
 		percentLabel.AnchorPoint = Vector2.new(1, 0)
 		percentLabel.Position = UDim2.new(1, -14, 0, 4)
-		percentLabel.Size = UDim2.new(0)
+		percentLabel.Size = UDim2.new(0, 40, 0, 18)
 		percentLabel.Font = Enum.Font.Code
 		percentLabel.TextSize = math.floor(10 * SC)
 		percentLabel.Text = "0%"
@@ -8443,7 +8117,7 @@ end
 		percentLabel.ZIndex = 81
 		percentLabel.Parent = progFrame
 
-		tw(progBarFill, duration, {Size = UDim2.new(1, 0, 1, 0)})
+		tw(progBarFill, duration, {Size = UDim2.new(1, 0, 1, 0)}, Enum.EasingStyle.Linear)
 
 		local startTime = tick()
 		local progPoolId = poolAdd(function(dt)
@@ -8470,7 +8144,7 @@ end
 		return {
 			SetText = function(_, t) progText.Text = t end,
 			SetProgress = function(_, pct)
-				progBarFill.Size = UDim2.new(math.clamp(pct, 0, 1), 0)
+				progBarFill.Size = UDim2.new(math.clamp(pct, 0, 1), 0, 1, 0)
 				percentLabel.Text = math.floor(pct * 100) .. "%"
 			end,
 			Dismiss = function()
@@ -8664,7 +8338,363 @@ end
 		return ANIM_ENABLED
 	end
 
-	-- Registra os módulos na API do hub (W) para uso nos scripts do jogo
+	return W
+end
+
+
+
+-- ============================ MÓDULOS NOVOS ============================
+-- ItemPicker (item picker com seleção + contador de quantidade)
+local ItemPicker
+do
+-- ItemPicker: seleção de itens com contador de quantidade
+ItemPicker = {}
+ItemPicker.__index = ItemPicker
+
+function ItemPicker.new(items)
+	local self = setmetatable({}, ItemPicker)
+	self.items = items or {}
+	self.selectedItem = nil
+	self.selectedCount = 1
+	self.onSelect = nil
+	return self
+end
+
+function ItemPicker:AddItem(name, assetId, countMax)
+	table.insert(self.items, {
+		name = name,
+		assetId = assetId,
+		count = 1,
+		maxCount = countMax or 999
+	})
+	return self
+end
+
+function ItemPicker:SetSelection(itemIndex, count)
+	if itemIndex and itemIndex >= 1 and itemIndex <= #self.items then
+		self.selectedItem = self.items[itemIndex]
+		self.selectedCount = math.clamp(count, 1, self.selectedItem.maxCount or 999)
+		if self.onSelect then
+			self.onSelect(self.selectedItem, self.selectedCount)
+		end
+	end
+	return self
+end
+
+function ItemPicker:Open(parentGui, callback)
+	self.onSelect = callback
+
+	-- Cria overlay escuro
+	local overlay = Instance.new("Frame")
+	overlay.BackgroundColor3 = Color3.new(0, 0, 0)
+	overlay.BackgroundTransparency = 0.5
+	overlay.Size = UDim2.new(1, 0, 1, 0)
+	overlay.ZIndex = 200
+	overlay.Parent = parentGui
+
+	-- Cria frame do picker
+	local pickerFrame = Instance.new("Frame")
+	pickerFrame.AnchorPoint = Vector2.new(0.5, 0.5)
+	pickerFrame.BackgroundColor3 = C.BG
+	pickerFrame.BackgroundTransparency = 0.1
+	pickerFrame.Position = UDim2.new(0.5, 0, 0.5, 0)
+	pickerFrame.Size = UDim2.new(0, 300 * SC, 0, 400 * SC)
+	pickerFrame.ZIndex = 201
+	pickerFrame.Parent = overlay
+
+	-- Título
+	local title = Instance.new("TextLabel")
+	title.BackgroundTransparency = 1
+	title.Size = UDim2.new(1, 0, 0, 40 * SC)
+	title.Font = Enum.Font.GothamBold
+	title.TextSize = math.floor(14 * SC)
+	title.Text = "Selecionar Item"
+	title.TextColor3 = C.Text
+	title.ZIndex = 202
+	title.Parent = pickerFrame
+
+	-- Lista de itens
+	local itemList = Instance.new("ScrollingFrame")
+	itemList.BackgroundTransparency = 1
+	itemList.Size = UDim2.new(1, -20, 0, 300 * SC)
+	itemList.Position = UDim2.new(0, 10, 0, 40, 0)
+	itemList.CanvasSize = UDim2.new(0, 0, 0, 0)
+	itemList.ZIndex = 202
+	itemList.Parent = pickerFrame
+
+	local layout = Instance.new("UIListLayout")
+	layout.Padding = UDim.new(0, 4)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = itemList
+
+	-- Prepara os itens
+	for i, item in ipairs(self.items) do
+		local itemEntry = Instance.new("Frame")
+		itemEntry.Size = UDim2.new(1, 0, 0, 40 * SC)
+		itemEntry.BackgroundTransparency = 0.1
+		itemEntry.ZIndex = 203
+
+		-- Ícone
+		local icon = Instance.new("ImageLabel")
+		icon.Size = UDim2.new(0, 24 * SC, 0, 24 * SC)
+		icon.Position = UDim2.new(0, 4, 0.5, -12)
+		icon.AnchorPoint = Vector2.new(0, 0.5)
+		icon.BackgroundTransparency = 1
+		icon.Image = (item.assetId and "rbxassetid://" .. tostring(item.assetId)) or ""
+		icon.ZIndex = 204
+		icon.Parent = itemEntry
+
+		-- Nome
+		local nameLabel = Instance.new("TextLabel")
+		nameLabel.Size = UDim2.new(1, -30, 0, 20 * SC)
+		nameLabel.Position = UDim2.new(0, 30, 0.5, -10, 0)
+		nameLabel.BackgroundTransparency = 1
+		nameLabel.Font = Enum.Font.GothamMedium
+		nameLabel.TextSize = math.floor(11 * SC)
+		nameLabel.Text = item.name
+		nameLabel.TextColor3 = C.Text
+		nameLabel.ZIndex = 204
+		nameLabel.Parent = itemEntry
+
+		-- Contador
+		local countLabel = Instance.new("TextLabel")
+		countLabel.Size = UDim2.new(0, 40, 0, 20 * SC)
+		countLabel.Position = UDim2.new(1, -44, 0.5, -10, 0)
+		countLabel.BackgroundTransparency = 1
+		countLabel.Font = Enum.Font.GothamMedium
+		countLabel.TextSize = math.floor(11 * SC)
+		countLabel.Text = tostring(item.count)
+		countLabel.TextColor3 = C.Sub
+		countLabel.ZIndex = 204
+		countLabel.Parent = itemEntry
+
+		-- Botões de ajuste
+		local minusBtn = Instance.new("TextButton")
+		minusBtn.Size = UDim2.new(0, 20, 0, 24)
+		minusBtn.Position = UDim2.new(0, 4, 0.5, -10, 0)
+		minusBtn.AnchorPoint = Vector2.new(0, 0.5)
+		minusBtn.BackgroundTransparency = 1
+		minusBtn.Font = Enum.Font.GothamBold
+		minusBtn.TextSize = math.floor(11 * SC)
+		minusBtn.TextColor3 = C.Sub
+		minusBtn.Text = "-"
+		minusBtn.ZIndex = 205
+		minusBtn.Parent = itemEntry
+
+		local plusBtn = Instance.new("TextButton")
+		plusBtn.Size = UDim2.new(0, 20, 0, 24)
+		plusBtn.Position = UDim2.new(1, -24, 0.5, -10, 0)
+		plusBtn.AnchorPoint = Vector2.new(1, 0.5)
+		plusBtn.BackgroundTransparency = 1
+		plusBtn.Font = Enum.Font.GothamBold
+		plusBtn.TextSize = math.floor(11 * SC)
+		plusBtn.TextColor3 = C.Sub
+		plusBtn.Text = "+"
+		plusBtn.ZIndex = 205
+		plusBtn.Parent = itemEntry
+
+		itemEntry.Parent = itemList
+	end
+
+	-- Botão OK
+	local okBtn = Instance.new("TextButton")
+	okBtn.Size = UDim2.new(0, 80, 0, 30 * SC)
+	okBtn.Position = UDim2.new(0.5, -40, 0.5, -15, 0)
+	okBtn.AnchorPoint = Vector2.new(0.5, 0.5)
+	okBtn.BackgroundColor3 = C.Ok
+	okBtn.Text = "OK"
+	okBtn.Font = Enum.Font.GothamBold
+	okBtn.TextSize = math.floor(12 * SC)
+	okBtn.TextColor3 = Color3.new(1, 1, 1)
+	okBtn.ZIndex = 206
+	okBtn.Parent = pickerFrame
+
+	-- Botão Cancelar
+	local cancelBtn = Instance.new("TextButton")
+	cancelBtn.Size = UDim2.new(0, 80, 0, 30 * SC)
+	cancelBtn.Position = UDim2.new(0.5, 40, 0.5, -15, 0)
+	cancelBtn.AnchorPoint = Vector2.new(0.5, 0.5)
+	cancelBtn.BackgroundColor3 = C.Surface
+	cancelBtn.Text = "Cancelar"
+	cancelBtn.Font = Enum.Font.GothamBold
+	cancelBtn.TextSize = math.floor(12 * SC)
+	cancelBtn.TextColor3 = C.Sub
+	cancelBtn.ZIndex = 206
+	cancelBtn.Parent = pickerFrame
+
+	-- Fechamento
+	local closePicker = function()
+		overlay:Destroy()
+		self.onSelect = nil
+	end
+
+	cancelBtn.MouseButton1Click:Connect(closePicker)
+	okBtn.MouseButton1Click:Connect(function()
+		closePicker()
+	end)
+
+	-- Tecla ESC para fechar
+	local escConn
+	escConn = UserInputService.InputBegan:Connect(function(input)
+		if input.KeyCode == Enum.KeyCode.Escape then
+			closePicker()
+			escConn:Disconnect()
+		end
+	end)
+
+	-- Animação de entrada
+	tw(pickerFrame, 0.3, {Position = UDim2.new(0.5, 0, 0.5, 0)}, Enum.EasingStyle.Quint)
+end
+
+
+end
+
+-- StatusTiles (painel de tiles compactos tipo "Status")
+local StatusTiles
+do
+-- StatusTiles: painel de tiles compactos tipo "Status" (Plan, Runs, W1-L0, Wave...)
+StatusTiles = {}
+StatusTiles.__index = StatusTiles
+
+function StatusTiles.new(parentGroup)
+	local self = setmetatable({}, StatusTiles)
+	self.parentGroup = parentGroup
+	self.tiles = {}
+	self.container = nil
+	return self
+end
+
+-- Cria o painel de tiles dentro de um grupo existente (gContent)
+function StatusTiles:Create(gContent, opts)
+	opts = opts or {}
+
+	local frame = Instance.new("Frame")
+	frame.BackgroundColor3 = C.SurfaceAlt
+	frame.BackgroundTransparency = 0.12
+	frame.Size = UDim2.new(1, 0, 0, math.floor(56 * SC))
+	frame.LayoutOrder = self.parentGroup.NextOrder and self.parentGroup.NextOrder() or 0
+	frame.ZIndex = 9
+	frame.Parent = gContent
+	corner(frame, 12)
+	strokeInst(frame, C.Border, 1, 0.5)
+	addClayShadow(frame, 12)
+
+	local inner = Instance.new("Frame")
+	inner.BackgroundTransparency = 1
+	inner.Position = UDim2.new(0, 14, 0, 0)
+	inner.Size = UDim2.new(1, -28, 0, math.floor(56 * SC))
+	inner.ZIndex = 10
+	inner.Parent = frame
+	local list = uiList(inner, 0, Enum.FillDirection.Horizontal, Enum.HorizontalAlignment.Left, Enum.VerticalAlignment.Center)
+	list.Padding = UDim.new(0, 8)
+
+	-- Flex: cada tile ocupa o mesmo espaço, com wrap em até 2 colunas
+	local grid = Instance.new("UIGridLayout")
+	grid.CellSize = UDim2.new(0.5, -4, 0, math.floor(24 * SC))
+	grid.CellPadding = UDim.new(0, 8)
+	grid.FillDirection = Enum.FillDirection.Horizontal
+	grid.SortOrder = Enum.SortOrder.LayoutOrder
+	grid.Parent = inner
+
+	-- AJUSTE: recomeça automaticamente quando o conteúdo muda para manter o layout correto
+	grid:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+		frame.Size = UDim2.new(1, 0, 0, math.ceil(grid.AbsoluteContentSize.Y / 2) * (math.floor(24 * SC) + 8) + 8)
+	end)
+
+	self.container = inner
+	self.frame = frame
+	return self
+end
+
+-- Adiciona um tile (ex.: "Plan", "Runs: 2")
+function StatusTiles:AddTile(label, value, color, iconName)
+	if not self.container then return end
+
+	local tile = Instance.new("Frame")
+	tile.BackgroundColor3 = C.Surface
+	tile.BackgroundTransparency = 0.3
+	tile.Size = UDim2.new(0.5, -4, 0, math.floor(24 * SC))
+	tile.ZIndex = 11
+	tile.Parent = self.container
+	corner(tile, 8)
+
+	local iconLabel = nil
+	if iconName then
+		iconLabel = Instance.new("TextLabel")
+		iconLabel.BackgroundTransparency = 1
+		iconLabel.Size = UDim2.new(0, 14, 1, 0)
+		iconLabel.Font = Enum.Font.GothamBold
+		iconLabel.TextSize = math.floor(10 * SC)
+		iconLabel.Text = getIcon(iconName) or TextIcons.circle
+		iconLabel.TextColor3 = color or C.Accent
+		iconLabel.ZIndex = 12
+		iconLabel.Parent = tile
+	end
+
+	local nameL = Instance.new("TextLabel")
+	nameL.BackgroundTransparency = 1
+	nameL.Position = UDim2.new(0, iconLabel and 16 or 4, 0, 0)
+	nameL.Size = UDim2.new(0.5, -16, 0, math.floor(12 * SC))
+	nameL.Font = Enum.Font.GothamMedium
+	nameL.TextSize = math.floor(10 * SC)
+	nameL.Text = label
+	nameL.TextColor3 = C.Sub
+	nameL.TextXAlignment = Enum.TextXAlignment.Left
+	nameL.ZIndex = 12
+	nameL.Parent = tile
+
+	local valL = Instance.new("TextLabel")
+	valL.BackgroundTransparency = 1
+	valL.AnchorPoint = Vector2.new(1, 0)
+	valL.Position = UDim2.new(1, -4, 0, 0)
+	valL.Size = UDim2.new(0.5, -4, 0, math.floor(12 * SC))
+	valL.Font = Enum.Font.GothamBold
+	valL.TextSize = math.floor(10 * SC)
+	valL.Text = tostring(value)
+	valL.TextColor3 = color or C.Text
+	valL.TextXAlignment = Enum.TextXAlignment.Right
+	valL.ZIndex = 12
+	valL.Parent = tile
+
+	local tileData = {
+		frame = tile,
+		nameLabel = nameL,
+		valueLabel = valL,
+		iconLabel = iconLabel,
+		label = label,
+		value = tostring(value),
+		color = color or C.Text,
+	}
+
+	table.insert(self.tiles, tileData)
+
+	return tileData
+end
+
+-- Atualiza o valor de um tile existente
+function StatusTiles:SetValue(label, value)
+	for _, tile in ipairs(self.tiles) do
+		if tile.label == label then
+			tile.value = tostring(value)
+			tile.valueLabel.Text = tostring(value)
+			return tile
+		end
+	end
+	return nil
+end
+
+-- Atualiza múltiplos valores de uma vez
+function StatusTiles:Update(values)
+	for label, value in pairs(values) do
+		self:SetValue(label, value)
+	end
+	return self
+end
+
+
+end
+
+-- Registra os módulos na API do hub (W) para uso nos scripts do jogo
 W.ItemPicker = ItemPicker
 W.StatusTiles = StatusTiles
 
@@ -8677,16 +8707,9 @@ end
 
 -- Helper rápido: cria um painel de status tiles dentro de um grupo
 function W:CreateStatusTiles(gContent, opts)
-    local st = StatusTiles.new(gContent)
-    st:Create(opts)
+    local st = StatusTiles.new()
+    st:Create(gContent, opts)
     return st
 end
-
-
-
-return W
-end
-
-
 
 return Library
