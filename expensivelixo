@@ -84,6 +84,9 @@ local function poolRemove(id)
 	if id then Pool[id] = nil end
 end
 
+local function poolRemove(id)
+	if id then Pool[id] = nil end
+end
 
 local C = {
 	GradA = Color3.fromRGB(18, 18, 18),
@@ -2328,7 +2331,7 @@ function ConfigManager:GetBoundProfile()
 	if self._boundProfile then return self._boundProfile end
 	pcall(function()
 		if readfile and isfile and isfile(self:_metaFile()) then
-			local s, data = pcall(function() return HttpService:JSONDecode(readfile(self:_metaFile())) end)
+			local s, data = pcall(HttpService.JSONDecode, HttpService, readfile(self:_metaFile()))
 			if s and data and data.boundProfile then
 				self._boundProfile = data.boundProfile
 			end
@@ -2454,7 +2457,7 @@ function ConfigManager:Load(name)
 	pcall(function()
 		local path = self:_profileFile(name)
 		if readfile and isfile and isfile(path) then
-			local s, data = pcall(function() return HttpService:JSONDecode(readfile(path)) end)
+			local s, data = pcall(HttpService.JSONDecode, HttpService, readfile(path))
 			if s and type(data) == "table" then
 				self.Profiles[name] = data
 				self.Active = name
@@ -2522,7 +2525,7 @@ function ConfigManager:Export()
 end
 
 function ConfigManager:Import(json)
-	local s, data = pcall(function() return HttpService:JSONDecode(json) end)
+	local s, data = pcall(HttpService.JSONDecode, HttpService, json)
 	if s and type(data) == "table" then
 		self.Profiles[self.Active] = data
 		self:ApplyData(data)
@@ -2600,358 +2603,6 @@ local Library = {}
 if _G.__ExpensiveHub_Cleanup then
 	pcall(_G.__ExpensiveHub_Cleanup)
 end
-
--- ============================ MÓDULOS NOVOS ============================
--- ItemPicker (item picker com seleção + contador de quantidade)
-ItemPicker = {}
-ItemPicker.__index = ItemPicker
-
-function ItemPicker.new(items)
-	local self = setmetatable({}, ItemPicker)
-	self.items = items or {}
-	self.selectedItem = nil
-	self.selectedCount = 1
-	self.onSelect = nil
-	return self
-end
-
-function ItemPicker:AddItem(name, assetId, countMax)
-	table.insert(self.items, {
-		name = name,
-		assetId = assetId,
-		count = 1,
-		maxCount = countMax or 999
-	})
-	return self
-end
-
-function ItemPicker:SetSelection(itemIndex, count)
-	if itemIndex and itemIndex >= 1 and itemIndex <= #self.items then
-		self.selectedItem = self.items[itemIndex]
-		self.selectedCount = math.clamp(count, 1, self.selectedItem.maxCount or 999)
-		if self.onSelect then
-			self.onSelect(self.selectedItem, self.selectedCount)
-		end
-	end
-	return self
-end
-
-function ItemPicker:Open(parentGui, callback)
-	self.onSelect = callback
-
-	-- Cria overlay escuro
-	local overlay = Instance.new("Frame")
-	overlay.BackgroundColor3 = Color3.new(0, 0, 0)
-	overlay.BackgroundTransparency = 0.5
-	overlay.Size = UDim2.new(1, 0, 1, 0)
-	overlay.ZIndex = 200
-	overlay.Parent = parentGui
-
-	-- Cria frame do picker
-	local pickerFrame = Instance.new("Frame")
-	pickerFrame.AnchorPoint = Vector2.new(0.5, 0.5)
-	pickerFrame.BackgroundColor3 = C.BG
-	pickerFrame.BackgroundTransparency = 0.1
-	pickerFrame.Position = UDim2.new(0.5, 0, 0.5, 0)
-	pickerFrame.Size = UDim2.new(0, 300 * SC, 0, 400 * SC)
-	pickerFrame.ZIndex = 201
-	pickerFrame.Parent = overlay
-
-	-- Título
-	local title = Instance.new("TextLabel")
-	title.BackgroundTransparency = 1
-	title.Size = UDim2.new(1, 0, 0, 40 * SC)
-	title.Font = Enum.Font.GothamBold
-	title.TextSize = math.floor(14 * SC)
-	title.Text = "Selecionar Item"
-	title.TextColor3 = C.Text
-	title.ZIndex = 202
-	title.Parent = pickerFrame
-
-	-- Lista de itens
-	local itemList = Instance.new("ScrollingFrame")
-	itemList.BackgroundTransparency = 1
-	itemList.Size = UDim2.new(1, -20, 0, 300 * SC)
-	itemList.Position = UDim2.new(0,10,0,40)
-	itemList.CanvasSize = UDim2.new(0, 0, 0, 0)
-	itemList.ZIndex = 202
-	itemList.Parent = pickerFrame
-
-	local layout = Instance.new("UIListLayout")
-	layout.Padding = UDim.new(0, 4)
-	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Parent = itemList
-
-	-- Prepara os itens
-	for i, item in ipairs(self.items) do
-		local itemEntry = Instance.new("Frame")
-		itemEntry.Size = UDim2.new(1, 0, 0, 40 * SC)
-		itemEntry.BackgroundTransparency = 0.1
-		itemEntry.ZIndex = 203
-
-		-- Ícone
-		local icon = Instance.new("ImageLabel")
-		icon.Size = UDim2.new(0, 24 * SC, 0, 24 * SC)
-		icon.Position = UDim2.new(0, 4, 0.5, -12)
-		icon.AnchorPoint = Vector2.new(0, 0.5)
-		icon.BackgroundTransparency = 1
-		icon.Image = (item.assetId and "rbxassetid://" .. tostring(item.assetId)) or ""
-		icon.ZIndex = 204
-		icon.Parent = itemEntry
-
-		-- Nome
-		local nameLabel = Instance.new("TextLabel")
-		nameLabel.Size = UDim2.new(1, -30, 0, 20 * SC)
-		nameLabel.Position = UDim2.new(0,30,0.5,-10)
-		nameLabel.BackgroundTransparency = 1
-		nameLabel.Font = Enum.Font.GothamMedium
-		nameLabel.TextSize = math.floor(11 * SC)
-		nameLabel.Text = item.name
-		nameLabel.TextColor3 = C.Text
-		nameLabel.ZIndex = 204
-		nameLabel.Parent = itemEntry
-
-		-- Contador
-		local countLabel = Instance.new("TextLabel")
-		countLabel.Size = UDim2.new(0, 40, 0, 20 * SC)
-		countLabel.Position = UDim2.new(1,-44,0.5,-10)
-		countLabel.BackgroundTransparency = 1
-		countLabel.Font = Enum.Font.GothamMedium
-		countLabel.TextSize = math.floor(11 * SC)
-		countLabel.Text = tostring(item.count)
-		countLabel.TextColor3 = C.Sub
-		countLabel.ZIndex = 204
-		countLabel.Parent = itemEntry
-
-		-- Botões de ajuste
-		local minusBtn = Instance.new("TextButton")
-		minusBtn.Size = UDim2.new(0, 20, 0, 24)
-		minusBtn.Position = UDim2.new(0,4,0.5,-10)
-		minusBtn.AnchorPoint = Vector2.new(0, 0.5)
-		minusBtn.BackgroundTransparency = 1
-		minusBtn.Font = Enum.Font.GothamBold
-		minusBtn.TextSize = math.floor(11 * SC)
-		minusBtn.TextColor3 = C.Sub
-		minusBtn.Text = "-"
-		minusBtn.ZIndex = 205
-		minusBtn.Parent = itemEntry
-
-		local plusBtn = Instance.new("TextButton")
-		plusBtn.Size = UDim2.new(0, 20, 0, 24)
-		plusBtn.Position = UDim2.new(1,-24,0.5,-10)
-		plusBtn.AnchorPoint = Vector2.new(1, 0.5)
-		plusBtn.BackgroundTransparency = 1
-		plusBtn.Font = Enum.Font.GothamBold
-		plusBtn.TextSize = math.floor(11 * SC)
-		plusBtn.TextColor3 = C.Sub
-		plusBtn.Text = "+"
-		plusBtn.ZIndex = 205
-		plusBtn.Parent = itemEntry
-
-		itemEntry.Parent = itemList
-	end
-
-	-- Botão OK
-	local okBtn = Instance.new("TextButton")
-	okBtn.Size = UDim2.new(0, 80, 0, 30 * SC)
-	okBtn.Position = UDim2.new(0.5,-40,0.5,-15)
-	okBtn.AnchorPoint = Vector2.new(0.5, 0.5)
-	okBtn.BackgroundColor3 = C.Ok
-	okBtn.Text = "OK"
-	okBtn.Font = Enum.Font.GothamBold
-	okBtn.TextSize = math.floor(12 * SC)
-	okBtn.TextColor3 = Color3.new(1, 1, 1)
-	okBtn.ZIndex = 206
-	okBtn.Parent = pickerFrame
-
-	-- Botão Cancelar
-	local cancelBtn = Instance.new("TextButton")
-	cancelBtn.Size = UDim2.new(0, 80, 0, 30 * SC)
-	cancelBtn.Position = UDim2.new(0.5,40,0.5,-15)
-	cancelBtn.AnchorPoint = Vector2.new(0.5, 0.5)
-	cancelBtn.BackgroundColor3 = C.Surface
-	cancelBtn.Text = "Cancelar"
-	cancelBtn.Font = Enum.Font.GothamBold
-	cancelBtn.TextSize = math.floor(12 * SC)
-	cancelBtn.TextColor3 = C.Sub
-	cancelBtn.ZIndex = 206
-	cancelBtn.Parent = pickerFrame
-
-	-- Fechamento
-	local closePicker = function()
-		overlay:Destroy()
-		self.onSelect = nil
-	end
-
-	cancelBtn.MouseButton1Click:Connect(closePicker)
-	okBtn.MouseButton1Click:Connect(function()
-		closePicker()
-	end)
-
-	-- Tecla ESC para fechar
-	local escConn
-	escConn = UserInputService.InputBegan:Connect(function(input)
-		if input.KeyCode == Enum.KeyCode.Escape then
-			closePicker()
-			escConn:Disconnect()
-		end
-	end)
-
-	-- Animação de entrada
-	tw(pickerFrame, 0.3, {Position = UDim2.new(0.5, 0, 0.5, 0)}, Enum.EasingStyle.Quint)
-end
-
--- StatusTiles (painel de tiles compactos tipo "Status")
-StatusTiles = {}
-StatusTiles.__index = StatusTiles
-
-function StatusTiles.new(parentGroup)
-	local self = setmetatable({}, StatusTiles)
-	self.parentGroup = parentGroup
-	self.tiles = {}
-	self.container = nil
-	return self
-end
-
--- Cria o painel de tiles dentro de um grupo existente (gContent)
-function StatusTiles:Create(opts)
-	opts = opts or {}
-
-	local frame = Instance.new("Frame")
-	frame.BackgroundColor3 = C.SurfaceAlt
-	frame.BackgroundTransparency = 0.12
-	frame.Size = UDim2.new(1, 0, 0, math.floor(56 * SC))
-	local nextOrder = 0
-	if self.parentGroup and type(self.parentGroup) == "table" then
-		local no = self.parentGroup.NextOrder
-		if type(no) == "function" then
-			local ok, val = pcall(no, self.parentGroup)
-			if ok and type(val) == "number" then nextOrder = val end
-		elseif type(no) == "number" then
-			nextOrder = no
-		end
-	end
-	frame.LayoutOrder = nextOrder
-	frame.ZIndex = 9
-	frame.Parent = gContent
-	corner(frame, 12)
-	strokeInst(frame, C.Border, 1, 0.5)
-	addClayShadow(frame, 12)
-
-	local inner = Instance.new("Frame")
-	inner.BackgroundTransparency = 1
-	inner.Position = UDim2.new(0, 14, 0, 0)
-	inner.Size = UDim2.new(1, -28, 0, math.floor(56 * SC))
-	inner.ZIndex = 10
-	inner.Parent = frame
-	local list = uiList(inner, 0, Enum.FillDirection.Horizontal, Enum.HorizontalAlignment.Left, Enum.VerticalAlignment.Center)
-	list.Padding = UDim.new(0, 8)
-
-	-- Flex: cada tile ocupa o mesmo espaço, com wrap em até 2 colunas
-	local grid = Instance.new("UIGridLayout")
-	grid.CellSize = UDim2.new(0.5, -4, 0, math.floor(24 * SC))
-	grid.CellPadding = UDim2.new(0, 8, 0, 8)
-	grid.FillDirection = Enum.FillDirection.Horizontal
-	grid.SortOrder = Enum.SortOrder.LayoutOrder
-	grid.Parent = inner
-
-	-- AJUSTE: recomeça automaticamente quando o conteúdo muda para manter o layout correto
-	grid:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-		frame.Size = UDim2.new(1, 0, 0, math.ceil(grid.AbsoluteContentSize.Y / 2) * (math.floor(24 * SC) + 8) + 8)
-	end)
-
-	self.container = inner
-	self.frame = frame
-	return self
-end
-
--- Adiciona um tile (ex.: "Plan", "Runs: 2")
-function StatusTiles:AddTile(label, value, color, iconName)
-	if not self.container then return end
-
-	local tile = Instance.new("Frame")
-	tile.BackgroundColor3 = C.Surface
-	tile.BackgroundTransparency = 0.3
-	tile.Size = UDim2.new(0.5, -4, 0, math.floor(24 * SC))
-	tile.ZIndex = 11
-	tile.Parent = self.container
-	corner(tile, 8)
-
-	local iconLabel = nil
-	if iconName then
-		iconLabel = Instance.new("TextLabel")
-		iconLabel.BackgroundTransparency = 1
-		iconLabel.Size = UDim2.new(0, 14, 1, 0)
-		iconLabel.Font = Enum.Font.GothamBold
-		iconLabel.TextSize = math.floor(10 * SC)
-		iconLabel.Text = getIcon(iconName) or TextIcons.circle
-		iconLabel.TextColor3 = color or C.Accent
-		iconLabel.ZIndex = 12
-		iconLabel.Parent = tile
-	end
-
-	local nameL = Instance.new("TextLabel")
-	nameL.BackgroundTransparency = 1
-	nameL.Position = UDim2.new(0, iconLabel and 16 or 4, 0, 0)
-	nameL.Size = UDim2.new(0.5, -16, 0, math.floor(12 * SC))
-	nameL.Font = Enum.Font.GothamMedium
-	nameL.TextSize = math.floor(10 * SC)
-	nameL.Text = label
-	nameL.TextColor3 = C.Sub
-	nameL.TextXAlignment = Enum.TextXAlignment.Left
-	nameL.ZIndex = 12
-	nameL.Parent = tile
-
-	local valL = Instance.new("TextLabel")
-	valL.BackgroundTransparency = 1
-	valL.AnchorPoint = Vector2.new(1, 0)
-	valL.Position = UDim2.new(1, -4, 0, 0)
-	valL.Size = UDim2.new(0.5, -4, 0, math.floor(12 * SC))
-	valL.Font = Enum.Font.GothamBold
-	valL.TextSize = math.floor(10 * SC)
-	valL.Text = tostring(value)
-	valL.TextColor3 = color or C.Text
-	valL.TextXAlignment = Enum.TextXAlignment.Right
-	valL.ZIndex = 12
-	valL.Parent = tile
-
-	local tileData = {
-		frame = tile,
-		nameLabel = nameL,
-		valueLabel = valL,
-		iconLabel = iconLabel,
-		label = label,
-		value = tostring(value),
-		color = color or C.Text,
-	}
-
-	table.insert(self.tiles, tileData)
-
-	return tileData
-end
-
--- Atualiza o valor de um tile existente
-function StatusTiles:SetValue(label, value)
-	for _, tile in ipairs(self.tiles) do
-		if tile.label == label then
-			tile.value = tostring(value)
-			tile.valueLabel.Text = tostring(value)
-			return tile
-		end
-	end
-	return nil
-end
-
--- Atualiza múltiplos valores de uma vez
-function StatusTiles:Update(values)
-	for label, value in pairs(values) do
-		self:SetValue(label, value)
-	end
-	return self
-end
-
-
-
 
 function Library:CreateWindow(cfg)
 	cfg = cfg or {}
@@ -3967,7 +3618,7 @@ end
 				-- AbsoluteContentSize is in scaled px; divide by UIScale so CanvasSize (local
 				-- space) stays correct when UI Scale < 100% — otherwise the canvas shrinks
 				-- below the content and the bottom tabs become unreachable.
-				sideScroll.CanvasSize = UDim2.new(0,0,0,sideLayout.AbsoluteContentSize.Y / math.max(uiScaleObj.Scale) + 24)
+				sideScroll.CanvasSize = UDim2.new(0, 0, 0, sideLayout.AbsoluteContentSize.Y / math.max(uiScaleObj.Scale, 0.01) + 24)
 			end
 		end)
 	end)
@@ -4550,7 +4201,24 @@ end
 			notifImg.ZIndex = 75
 			notifImg.Parent = iconFrame
 		else
-			iconText.Text = opts.Type == "Success" and "OK" or opts.Type == "Error" and "X" or opts.Type == "Warning" and "!" or "i"
+			local notifIconNames = {Success = "check_circle", Error = "cancel", Warning = "warning", Info = "info"}
+			local notifIconAsset = getIconAsset(notifIconNames[opts.Type or "Info"])
+			if notifIconAsset then
+				iconText.Text = ""
+				local nImg = Instance.new("ImageLabel")
+				noHit(nImg)
+				nImg.BackgroundTransparency = 1
+				nImg.AnchorPoint = Vector2.new(0.5, 0.5)
+				nImg.Position = UDim2.new(0.5, 0, 0.5, 0)
+				nImg.Size = UDim2.new(0, math.floor(16 * SC), 0, math.floor(16 * SC))
+				nImg.Image = notifIconAsset
+				nImg.ImageColor3 = typeColor
+				nImg.ScaleType = Enum.ScaleType.Fit
+				nImg.ZIndex = iconText.ZIndex + 1
+				nImg.Parent = iconText
+			else
+				iconText.Text = opts.Type == "Success" and "OK" or opts.Type == "Error" and "X" or opts.Type == "Warning" and "!" or "i"
+			end
 		end
 		iconText.TextColor3 = color
 		iconText.ZIndex = 75
@@ -8670,27 +8338,7 @@ end
 		return ANIM_ENABLED
 	end
 
-	-- Registra os módulos na API do hub (W) para uso nos scripts do jogo
-W.ItemPicker = ItemPicker
-W.StatusTiles = StatusTiles
-
--- Helper rápido: abre um picker com itens pré-definidos
-function W:OpenItemPicker(items, onSelect)
-    local picker = ItemPicker.new(items)
-    picker:Open(self and self._screenGui or game:GetService("CoreGui"), onSelect)
-    return picker
+	return W
 end
-
--- Helper rápido: cria um painel de status tiles dentro de um grupo
-function W:CreateStatusTiles(parentGroup, opts)
-    local st = StatusTiles.new(parentGroup)
-    st:Create(opts)
-    return st
-end
-
-return W
-end
-
-
 
 return Library
