@@ -2941,7 +2941,6 @@ function StatusTiles:Update(values)
 end
 
 
-end
 
 function Library:CreateWindow(cfg)
 	cfg = cfg or {}
