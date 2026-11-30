@@ -8559,10 +8559,10 @@ function Library:CreateWindow(cfg)
 	end
 
 	-- --------------------------------------------------------------------
-	-- EXPEDITION: Stop when (radios) + Match (segmented) + lista de goals.
+	-- MODAL GENERICO: Stop when (radios) + Match (segmented) + lista de goals.
 	-- ec = {Picker = pickerApi, OnSave = fn(state)}
 	-- --------------------------------------------------------------------
-	function W:CreateExpeditionModal(ec)
+	function W:CreateModal(ec)
 		ec = ec or {}
 		local picker = ec.Picker
 		local state = {
@@ -8578,7 +8578,7 @@ function Library:CreateWindow(cfg)
 		end
 
 		local zBase = 165
-		local frame, open, close = buildModalShell(ec.Title or "Expedition", ec.Width or 320, ec.Height or 440, zBase, ec.Icon or "settings")
+		local frame, open, close = buildModalShell(ec.Title or "Modal", ec.Width or 320, ec.Height or 440, zBase, ec.Icon or "settings")
 
 		local function smallLabel(txt, y)
 			local l = Instance.new("TextLabel")
@@ -8704,7 +8704,8 @@ function Library:CreateWindow(cfg)
 		goalsScroll.ScrollBarImageTransparency = 0.5
 		goalsScroll.ZIndex = zBase + 2
 		goalsScroll.Parent = frame
-		uiList(goalsScroll, 4)
+		uiList(goalsScroll, 4, Enum.FillDirection.Vertical, Enum.HorizontalAlignment.Center)
+		pad(goalsScroll, 0, 0, 6, 6)
 
 		local function buildGoalRows()
 			for _, ch in ipairs(goalsScroll:GetChildren()) do
@@ -8714,7 +8715,7 @@ function Library:CreateWindow(cfg)
 				local row = Instance.new("Frame")
 				row.BackgroundColor3 = C.Surface
 				row.BackgroundTransparency = 0.3
-				row.Size = UDim2.new(1, 0, 0, math.floor(34 * SC))
+				row.Size = UDim2.new(1, -12, 0, math.floor(34 * SC))
 				row.LayoutOrder = idx
 				row.ZIndex = zBase + 3
 				row.Parent = goalsScroll
