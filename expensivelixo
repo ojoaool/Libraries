@@ -2606,9 +2606,6 @@ end
 
 -- ============================ MÓDULOS NOVOS ============================
 -- ItemPicker (item picker com seleção + contador de quantidade)
-local ItemPicker
-do
--- ItemPicker: seleção de itens com contador de quantidade
 ItemPicker = {}
 ItemPicker.__index = ItemPicker
 
@@ -2808,12 +2805,8 @@ function ItemPicker:Open(parentGui, callback)
 end
 
 
-end
 
 -- StatusTiles (painel de tiles compactos tipo "Status")
-local StatusTiles
-do
--- StatusTiles: painel de tiles compactos tipo "Status" (Plan, Runs, W1-L0, Wave...)
 StatusTiles = {}
 StatusTiles.__index = StatusTiles
 
@@ -2953,7 +2946,6 @@ function StatusTiles:Update(values)
 end
 
 
-end
 
 function Library:CreateWindow(cfg)
 	cfg = cfg or {}
