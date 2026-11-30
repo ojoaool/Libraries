@@ -8394,7 +8394,7 @@ function Library:CreateWindow(cfg)
 		local pendingPick = nil
 
 		local zBase = 160
-		local frame, open, close = buildModalShell(pc.Title or "Pick an item", pc.Width or 300, pc.Height or 380, zBase, pc.Icon or "extension")
+		local frame, open, close = buildModalShell(pc.Title or "Pick an item", pc.Width or 340, pc.Height or 450, zBase, pc.Icon or "extension")
 
 		local searchBg = Instance.new("Frame")
 		noHit(searchBg)
@@ -8436,8 +8436,10 @@ function Library:CreateWindow(cfg)
 		gridScroll.ZIndex = zBase + 2
 		gridScroll.Parent = frame
 
-		local cellW = math.floor(((pc.Width or 300) - 40) / 3)
-		local grid = uiGrid(gridScroll, cellW, math.floor(88 * SC), 8)
+		local cellH = math.floor(94 * SC)
+		local grid = uiGrid(gridScroll, 1, cellH, 8)
+		grid.CellSize = UDim2.new(1 / 3, -7, 0, cellH)
+		grid.CellPadding = UDim2.new(0, 10, 0, 8)
 		grid.FillDirectionMaxCells = 3
 
 		local borderPalette = {
@@ -8473,20 +8475,22 @@ function Library:CreateWindow(cfg)
 					corner(cell, 12)
 					local cellStroke = strokeInst(cell, border, 1.5, 0.15)
 
-					local iconSize = math.floor(26 * SC)
+					local iconSize = math.floor(30 * SC)
 					if item.Icon and getIconAsset(item.Icon) then
 						local ic = createIconImage(cell, item.Icon, iconSize, border, zBase + 4)
 						ic.AnchorPoint = Vector2.new(0.5, 0)
-						ic.Position = UDim2.new(0.5, 0, 0, math.floor(12 * SC))
+						ic.Position = UDim2.new(0.5, 0, 0, math.floor(14 * SC))
 					else
 						local emoji = Instance.new("TextLabel")
 						noHit(emoji)
 						emoji.BackgroundTransparency = 1
-						emoji.Position = UDim2.new(0.5, 0, 0, math.floor(8 * SC))
-						emoji.Size = UDim2.new(1, -6, 0, iconSize + 6)
+						emoji.AnchorPoint = Vector2.new(0.5, 0)
+						emoji.Position = UDim2.new(0.5, 0, 0, math.floor(9 * SC))
+						emoji.Size = UDim2.new(1, 0, 0, iconSize + 6)
 						emoji.Font = Enum.Font.GothamBold
 						emoji.TextSize = iconSize
 						emoji.Text = item.Emoji or "◆"
+						emoji.TextXAlignment = Enum.TextXAlignment.Center
 						emoji.TextColor3 = C.Text
 						emoji.ZIndex = zBase + 4
 						emoji.Parent = cell
@@ -8495,11 +8499,12 @@ function Library:CreateWindow(cfg)
 					local nameL = Instance.new("TextLabel")
 					noHit(nameL)
 					nameL.BackgroundTransparency = 1
-					nameL.Position = UDim2.new(0, 4, 0, math.floor(44 * SC))
-					nameL.Size = UDim2.new(1, -8, 0, math.floor(22 * SC))
+					nameL.Position = UDim2.new(0, 6, 0, math.floor(48 * SC))
+					nameL.Size = UDim2.new(1, -12, 0, math.floor(24 * SC))
 					nameL.Font = Enum.Font.GothamBold
 					nameL.TextSize = math.floor(10.5 * SC)
 					nameL.Text = name
+					nameL.TextXAlignment = Enum.TextXAlignment.Center
 					nameL.TextColor3 = C.Text
 					nameL.TextWrapped = true
 					nameL.ZIndex = zBase + 4
@@ -8508,11 +8513,12 @@ function Library:CreateWindow(cfg)
 					local countL = Instance.new("TextLabel")
 					noHit(countL)
 					countL.BackgroundTransparency = 1
-					countL.Position = UDim2.new(0, 4, 1, -(math.floor(16 * SC)))
-					countL.Size = UDim2.new(1, -8, 0, math.floor(12 * SC))
+					countL.Position = UDim2.new(0, 6, 1, -(math.floor(18 * SC)))
+					countL.Size = UDim2.new(1, -12, 0, math.floor(12 * SC))
 					countL.Font = Enum.Font.GothamMedium
 					countL.TextSize = math.floor(9.5 * SC)
 					countL.Text = tostring(item.Count or 0)
+					countL.TextXAlignment = Enum.TextXAlignment.Center
 					countL.TextColor3 = C.Dim
 					countL.ZIndex = zBase + 4
 					countL.Parent = cell
@@ -8534,6 +8540,18 @@ function Library:CreateWindow(cfg)
 						close()
 					end)
 				end
+			end
+			if idx == 0 then
+				local empty = Instance.new("TextLabel")
+				noHit(empty)
+				empty.BackgroundTransparency = 1
+				empty.Size = UDim2.new(1, 0, 0, math.floor(60 * SC))
+				empty.Font = Enum.Font.GothamMedium
+				empty.TextSize = math.floor(12 * SC)
+				empty.Text = "Nenhum item encontrado"
+				empty.TextColor3 = C.Dim
+				empty.ZIndex = zBase + 3
+				empty.Parent = gridScroll
 			end
 		end
 		buildGrid("")
