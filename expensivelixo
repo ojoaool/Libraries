@@ -2821,7 +2821,17 @@ function StatusTiles:Create(opts)
 	frame.BackgroundColor3 = C.SurfaceAlt
 	frame.BackgroundTransparency = 0.12
 	frame.Size = UDim2.new(1, 0, 0, math.floor(56 * SC))
-	frame.LayoutOrder = self.parentGroup.NextOrder and self.parentGroup.NextOrder() or 0
+	local nextOrder = 0
+	if self.parentGroup and type(self.parentGroup) == "table" then
+		local no = self.parentGroup.NextOrder
+		if type(no) == "function" then
+			local ok, val = pcall(no, self.parentGroup)
+			if ok and type(val) == "number" then nextOrder = val end
+		elseif type(no) == "number" then
+			nextOrder = no
+		end
+	end
+	frame.LayoutOrder = nextOrder
 	frame.ZIndex = 9
 	frame.Parent = gContent
 	corner(frame, 12)
@@ -2939,6 +2949,7 @@ function StatusTiles:Update(values)
 	end
 	return self
 end
+
 
 
 
@@ -8671,8 +8682,8 @@ function W:OpenItemPicker(items, onSelect)
 end
 
 -- Helper rápido: cria um painel de status tiles dentro de um grupo
-function W:CreateStatusTiles(gContent, opts)
-    local st = StatusTiles.new(gContent)
+function W:CreateStatusTiles(parentGroup, opts)
+    local st = StatusTiles.new(parentGroup)
     st:Create(opts)
     return st
 end
