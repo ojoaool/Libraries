@@ -84,9 +84,6 @@ local function poolRemove(id)
 	if id then Pool[id] = nil end
 end
 
-local function poolRemove(id)
-	if id then Pool[id] = nil end
-end
 
 local C = {
 	GradA = Color3.fromRGB(18, 18, 18),
@@ -2331,7 +2328,7 @@ function ConfigManager:GetBoundProfile()
 	if self._boundProfile then return self._boundProfile end
 	pcall(function()
 		if readfile and isfile and isfile(self:_metaFile()) then
-			local s, data = pcall(HttpService.JSONDecode, HttpService, readfile(self:_metaFile()))
+			local s, data = pcall(function() return HttpService:JSONDecode(readfile(self:_metaFile())) end)
 			if s and data and data.boundProfile then
 				self._boundProfile = data.boundProfile
 			end
@@ -2457,7 +2454,7 @@ function ConfigManager:Load(name)
 	pcall(function()
 		local path = self:_profileFile(name)
 		if readfile and isfile and isfile(path) then
-			local s, data = pcall(HttpService.JSONDecode, HttpService, readfile(path))
+			local s, data = pcall(function() return HttpService:JSONDecode(readfile(path)) end)
 			if s and type(data) == "table" then
 				self.Profiles[name] = data
 				self.Active = name
@@ -2525,7 +2522,7 @@ function ConfigManager:Export()
 end
 
 function ConfigManager:Import(json)
-	local s, data = pcall(HttpService.JSONDecode, HttpService, json)
+	local s, data = pcall(function() return HttpService:JSONDecode(json) end)
 	if s and type(data) == "table" then
 		self.Profiles[self.Active] = data
 		self:ApplyData(data)
@@ -2675,7 +2672,7 @@ function ItemPicker:Open(parentGui, callback)
 	local itemList = Instance.new("ScrollingFrame")
 	itemList.BackgroundTransparency = 1
 	itemList.Size = UDim2.new(1, -20, 0, 300 * SC)
-	itemList.Position = UDim2.new(0, 10, 0, 40, 0)
+	itemList.Position = UDim2.new(0,10,0,40)
 	itemList.CanvasSize = UDim2.new(0, 0, 0, 0)
 	itemList.ZIndex = 202
 	itemList.Parent = pickerFrame
@@ -2705,7 +2702,7 @@ function ItemPicker:Open(parentGui, callback)
 		-- Nome
 		local nameLabel = Instance.new("TextLabel")
 		nameLabel.Size = UDim2.new(1, -30, 0, 20 * SC)
-		nameLabel.Position = UDim2.new(0, 30, 0.5, -10, 0)
+		nameLabel.Position = UDim2.new(0,30,0.5,-10)
 		nameLabel.BackgroundTransparency = 1
 		nameLabel.Font = Enum.Font.GothamMedium
 		nameLabel.TextSize = math.floor(11 * SC)
@@ -2717,7 +2714,7 @@ function ItemPicker:Open(parentGui, callback)
 		-- Contador
 		local countLabel = Instance.new("TextLabel")
 		countLabel.Size = UDim2.new(0, 40, 0, 20 * SC)
-		countLabel.Position = UDim2.new(1, -44, 0.5, -10, 0)
+		countLabel.Position = UDim2.new(1,-44,0.5,-10)
 		countLabel.BackgroundTransparency = 1
 		countLabel.Font = Enum.Font.GothamMedium
 		countLabel.TextSize = math.floor(11 * SC)
@@ -2729,7 +2726,7 @@ function ItemPicker:Open(parentGui, callback)
 		-- Botões de ajuste
 		local minusBtn = Instance.new("TextButton")
 		minusBtn.Size = UDim2.new(0, 20, 0, 24)
-		minusBtn.Position = UDim2.new(0, 4, 0.5, -10, 0)
+		minusBtn.Position = UDim2.new(0,4,0.5,-10)
 		minusBtn.AnchorPoint = Vector2.new(0, 0.5)
 		minusBtn.BackgroundTransparency = 1
 		minusBtn.Font = Enum.Font.GothamBold
@@ -2741,7 +2738,7 @@ function ItemPicker:Open(parentGui, callback)
 
 		local plusBtn = Instance.new("TextButton")
 		plusBtn.Size = UDim2.new(0, 20, 0, 24)
-		plusBtn.Position = UDim2.new(1, -24, 0.5, -10, 0)
+		plusBtn.Position = UDim2.new(1,-24,0.5,-10)
 		plusBtn.AnchorPoint = Vector2.new(1, 0.5)
 		plusBtn.BackgroundTransparency = 1
 		plusBtn.Font = Enum.Font.GothamBold
@@ -2757,7 +2754,7 @@ function ItemPicker:Open(parentGui, callback)
 	-- Botão OK
 	local okBtn = Instance.new("TextButton")
 	okBtn.Size = UDim2.new(0, 80, 0, 30 * SC)
-	okBtn.Position = UDim2.new(0.5, -40, 0.5, -15, 0)
+	okBtn.Position = UDim2.new(0.5,-40,0.5,-15)
 	okBtn.AnchorPoint = Vector2.new(0.5, 0.5)
 	okBtn.BackgroundColor3 = C.Ok
 	okBtn.Text = "OK"
@@ -2770,7 +2767,7 @@ function ItemPicker:Open(parentGui, callback)
 	-- Botão Cancelar
 	local cancelBtn = Instance.new("TextButton")
 	cancelBtn.Size = UDim2.new(0, 80, 0, 30 * SC)
-	cancelBtn.Position = UDim2.new(0.5, 40, 0.5, -15, 0)
+	cancelBtn.Position = UDim2.new(0.5,40,0.5,-15)
 	cancelBtn.AnchorPoint = Vector2.new(0.5, 0.5)
 	cancelBtn.BackgroundColor3 = C.Surface
 	cancelBtn.Text = "Cancelar"
@@ -2803,8 +2800,6 @@ function ItemPicker:Open(parentGui, callback)
 	-- Animação de entrada
 	tw(pickerFrame, 0.3, {Position = UDim2.new(0.5, 0, 0.5, 0)}, Enum.EasingStyle.Quint)
 end
-
-
 
 -- StatusTiles (painel de tiles compactos tipo "Status")
 StatusTiles = {}
@@ -2946,6 +2941,7 @@ function StatusTiles:Update(values)
 end
 
 
+end
 
 function Library:CreateWindow(cfg)
 	cfg = cfg or {}
@@ -3961,7 +3957,7 @@ end
 				-- AbsoluteContentSize is in scaled px; divide by UIScale so CanvasSize (local
 				-- space) stays correct when UI Scale < 100% — otherwise the canvas shrinks
 				-- below the content and the bottom tabs become unreachable.
-				sideScroll.CanvasSize = UDim2.new(0, 0, 0, sideLayout.AbsoluteContentSize.Y / math.max(uiScaleObj.Scale, 0.01) + 24)
+				sideScroll.CanvasSize = UDim2.new(0,0,0,sideLayout.AbsoluteContentSize.Y / math.max(uiScaleObj.Scale) + 24)
 			end
 		end)
 	end)
@@ -4544,24 +4540,7 @@ end
 			notifImg.ZIndex = 75
 			notifImg.Parent = iconFrame
 		else
-			local notifIconNames = {Success = "check_circle", Error = "cancel", Warning = "warning", Info = "info"}
-			local notifIconAsset = getIconAsset(notifIconNames[opts.Type or "Info"])
-			if notifIconAsset then
-				iconText.Text = ""
-				local nImg = Instance.new("ImageLabel")
-				noHit(nImg)
-				nImg.BackgroundTransparency = 1
-				nImg.AnchorPoint = Vector2.new(0.5, 0.5)
-				nImg.Position = UDim2.new(0.5, 0, 0.5, 0)
-				nImg.Size = UDim2.new(0, math.floor(16 * SC), 0, math.floor(16 * SC))
-				nImg.Image = notifIconAsset
-				nImg.ImageColor3 = typeColor
-				nImg.ScaleType = Enum.ScaleType.Fit
-				nImg.ZIndex = iconText.ZIndex + 1
-				nImg.Parent = iconText
-			else
-				iconText.Text = opts.Type == "Success" and "OK" or opts.Type == "Error" and "X" or opts.Type == "Warning" and "!" or "i"
-			end
+			iconText.Text = opts.Type == "Success" and "OK" or opts.Type == "Error" and "X" or opts.Type == "Warning" and "!" or "i"
 		end
 		iconText.TextColor3 = color
 		iconText.ZIndex = 75
