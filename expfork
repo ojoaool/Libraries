@@ -6389,6 +6389,306 @@ function Library:CreateWindow(cfg)
 				return api
 			end
 
+
+			-- ==================================================================
+			-- TOGGLE COMPACTO: card horizontal com varios toggles lado a lado.
+			-- tc.Items = {{Name = "Smart Play", Default = true, Flag = "...", Callback = fn}, ...}
+			-- ==================================================================
+			function G:CreateToggleCompact(tc)
+				tc = tc or {}
+				local nItems = math.max(1, #tc.Items or 0)
+				local cH = math.floor(52 * SC)
+				local card = createCard(cH)
+
+				local title = Instance.new("TextLabel")
+				noHit(title)
+				title.BackgroundTransparency = 1
+				title.Position = UDim2.new(0, 14, 0, 4)
+				title.Size = UDim2.new(1, -28, 0, math.floor(14 * SC))
+				title.Font = Enum.Font.GothamBold
+				title.TextSize = math.floor(10.5 * SC)
+				title.Text = tc.Name or ""
+				title.TextColor3 = C.Sub
+				title.TextXAlignment = Enum.TextXAlignment.Left
+				title.ZIndex = 10
+				title.Parent = card
+
+				local row = Instance.new("Frame")
+				noHit(row)
+				row.BackgroundTransparency = 1
+				row.Position = UDim2.new(0, 14, 0, math.floor(20 * SC))
+				row.Size = UDim2.new(1, -28, 0, math.floor(26 * SC))
+				row.ZIndex = 10
+				row.Parent = card
+				uiList(row, 8, Enum.FillDirection.Horizontal, Enum.HorizontalAlignment.Left, Enum.VerticalAlignment.Center)
+
+				local apis = {}
+				for _, it in ipairs(tc.Items or {}) do
+					local itemOn = it.Default or false
+
+					local chip = Instance.new("Frame")
+					chip.BackgroundColor3 = C.SurfaceAlt
+					chip.BackgroundTransparency = 0.25
+					chip.AutomaticSize = Enum.AutomaticSize.X
+					chip.Size = UDim2.new(0, 0, 1, 0)
+					chip.ZIndex = 11
+					chip.Parent = row
+					corner(chip, 9)
+
+					local chipPad = Instance.new("UIPadding")
+					chipPad.PaddingLeft = UDim.new(0, 10)
+					chipPad.PaddingRight = UDim.new(0, 8)
+					chipPad.Parent = chip
+
+					local lbl = Instance.new("TextLabel")
+					noHit(lbl)
+					lbl.BackgroundTransparency = 1
+					lbl.Size = UDim2.new(0, 0, 1, 0)
+					lbl.AutomaticSize = Enum.AutomaticSize.X
+					lbl.Font = Enum.Font.GothamBold
+					lbl.TextSize = math.floor(11.5 * SC)
+					lbl.Text = it.Name or "?"
+					lbl.TextColor3 = C.Text
+					lbl.ZIndex = 12
+					lbl.Parent = chip
+
+					local track = Instance.new("Frame")
+					track.BackgroundColor3 = C.TrackOff
+					track.Size = UDim2.new(0, math.floor(30 * SC), 0, math.floor(16 * SC))
+					track.ZIndex = 12
+					track.Parent = chip
+					corner(track, 9)
+					strokeInst(track, C.Border, 1, 0.5)
+
+					local fill = Instance.new("Frame")
+					fill.BackgroundColor3 = C.PurpleLit
+					fill.BackgroundTransparency = 1
+					fill.Size = UDim2.new(1, 0, 1, 0)
+					fill.ZIndex = 13
+					fill.Parent = track
+					corner(fill, 9)
+
+					local knob = Instance.new("Frame")
+					knob.BackgroundColor3 = C.Text
+					knob.AnchorPoint = Vector2.new(0.5, 0.5)
+					knob.Position = UDim2.new(0, 3, 0.5, 0)
+					knob.Size = UDim2.new(0, math.floor(12 * SC), 0, math.floor(12 * SC))
+					knob.ZIndex = 14
+					knob.Parent = track
+					corner(knob, 9)
+
+					local hit = Instance.new("TextButton")
+					hit.BackgroundTransparency = 1
+					hit.Text = ""
+					hit.Size = UDim2.new(1, 0, 1, 0)
+					hit.ZIndex = 15
+					hit.Parent = chip
+
+					local function update(animate, suppress)
+						if itemOn then
+							if animate ~= false then
+								tw(fill, 0.25, {BackgroundTransparency = 0.15})
+								springBounce(knob, "Position", UDim2.new(1, -3, 0.5, 0), 4)
+							else
+								fill.BackgroundTransparency = 0.15
+								knob.Position = UDim2.new(1, -3, 0.5, 0)
+							end
+						else
+							if animate ~= false then
+								tw(fill, 0.25, {BackgroundTransparency = 1})
+								springBounce(knob, "Position", UDim2.new(0, 3, 0.5, 0), 4)
+							else
+								fill.BackgroundTransparency = 1
+								knob.Position = UDim2.new(0, 3, 0.5, 0)
+							end
+						end
+						if it.Flag then W.Config:Set(it.Flag, itemOn) end
+						if it.Callback and not suppress then task.spawn(it.Callback, itemOn) end
+					end
+
+					hit.MouseButton1Click:Connect(function()
+						itemOn = not itemOn
+						playSound(Sounds.toggle, 0.1, itemOn and 1.15 or 0.9)
+						createRipple(chip, C.PurpleLit)
+						update()
+					end)
+
+					if itemOn then task.defer(function() update(false, true) end) end
+
+					local api = {}
+					function api:Set(v, noCallback)
+						itemOn = v and true or false
+						update(nil, noCallback)
+					end
+					function api:Get() return itemOn end
+					api._cb = it.Callback
+					if it.Flag then W._flags[it.Flag] = api; W.Config:Register(it.Flag, api) end
+					apis[#apis + 1] = api
+				end
+
+				local elemData = {Name = tc.Name or "ToggleCompact", Tab = Tab.Name, SubTab = subTabName, Group = gc.Name, Type = "Toggle", _card = card}
+				W._elems[#W._elems + 1] = elemData
+				return {
+					Set = function(_, i, v, nc) if apis[i] then apis[i]:Set(v, nc) end end,
+					Get = function(_, i) return apis[i] and apis[i]:Get() end,
+					GetAll = function()
+						local r = {}
+						for i, a in ipairs(apis) do r[i] = a:Get() end
+						return r
+					end,
+				}
+			end
+
+			-- ==================================================================
+			-- STATUS: grid de chips "chave valor" (estilo painel de status).
+			-- sc.Items = {{"Plan", "Expedition"}, {"Runs", 2}, ...} ou {Plan = "...", Runs = 2}
+			-- ==================================================================
+			function G:CreateStatus(sc)
+				sc = sc or {}
+				local entries = {}
+				if type(sc.Items) == "table" then
+					if #sc.Items > 0 then
+						for _, e in ipairs(sc.Items) do
+							if type(e) == "table" and e[1] ~= nil then
+								entries[#entries + 1] = {Key = tostring(e[1]), Value = e[2] ~= nil and tostring(e[2]) or ""}
+							end
+						end
+					else
+						for k, v in pairs(sc.Items) do
+							entries[#entries + 1] = {Key = tostring(k), Value = v ~= nil and tostring(v) or ""}
+						end
+						table.sort(entries, function(a, b) return a.Key < b.Key end)
+					end
+				end
+
+				local perRow = math.max(1, sc.PerRow or 2)
+				local cH = math.floor(30 * SC)
+
+				local wrap = Instance.new("Frame")
+				noHit(wrap)
+				wrap.BackgroundTransparency = 1
+				wrap.Size = UDim2.new(1, 0, 0, 0)
+				wrap.AutomaticSize = Enum.AutomaticSize.Y
+				wrap.LayoutOrder = gNext()
+				wrap.ZIndex = 9
+				wrap.Parent = gContent
+
+				local rows = Instance.new("Frame")
+				noHit(rows)
+				rows.BackgroundTransparency = 1
+				rows.Size = UDim2.new(1, 0, 0, 0)
+				rows.AutomaticSize = Enum.AutomaticSize.Y
+				rows.Parent = wrap
+				uiList(rows, 6)
+
+				local chips = {}
+
+				local function buildChips()
+					for _, r in ipairs(rows:GetChildren()) do
+						if r:IsA("Frame") then r:Destroy() end
+					end
+					chips = {}
+					local rowFrame
+					for i, e in ipairs(entries) do
+						local col = (i - 1) % perRow
+						if col == 0 then
+							rowFrame = Instance.new("Frame")
+							noHit(rowFrame)
+							rowFrame.BackgroundTransparency = 1
+							rowFrame.Size = UDim2.new(1, 0, 0, cH)
+							rowFrame.LayoutOrder = math.ceil(i / perRow)
+							rowFrame.ZIndex = 9
+							rowFrame.Parent = rows
+							uiList(rowFrame, 6, Enum.FillDirection.Horizontal, Enum.HorizontalAlignment.Left)
+						end
+						local chip = Instance.new("Frame")
+						chip.BackgroundColor3 = C.SurfaceAlt
+						chip.BackgroundTransparency = 0.2
+						chip.Size = UDim2.new(1 / perRow, -(perRow - 1) * 6 / perRow, 0, cH)
+						chip.ZIndex = 10
+						chip.Parent = rowFrame
+						corner(chip, 9)
+						strokeInst(chip, C.Border, 1, 0.55)
+
+						local tick = Instance.new("Frame")
+						noHit(tick)
+						tick.AnchorPoint = Vector2.new(0, 0.5)
+						tick.BackgroundColor3 = C.PurpleLit
+						tick.Position = UDim2.new(0, 5, 0.5, 0)
+						tick.Size = UDim2.new(0, math.floor(3 * SC), 1, -10)
+						tick.ZIndex = 11
+						tick.Parent = chip
+						corner(tick, 2)
+
+						local keyL = Instance.new("TextLabel")
+						noHit(keyL)
+						keyL.BackgroundTransparency = 1
+						keyL.Position = UDim2.new(0, 13, 0, 0)
+						keyL.Size = UDim2.new(0, 0, 1, 0)
+						keyL.AutomaticSize = Enum.AutomaticSize.X
+						keyL.Font = Enum.Font.GothamBold
+						keyL.TextSize = math.floor(11 * SC)
+						keyL.Text = e.Key
+						keyL.TextColor3 = C.Sub
+						keyL.TextXAlignment = Enum.TextXAlignment.Left
+						keyL.TextTruncate = Enum.TextTruncate.AtEnd
+						keyL.ZIndex = 11
+						keyL.Parent = chip
+
+						local valL = nil
+						if e.Value ~= "" then
+							valL = Instance.new("TextLabel")
+							noHit(valL)
+							valL.BackgroundTransparency = 1
+							valL.Position = UDim2.new(0, 17, 0, 0)
+							valL.Size = UDim2.new(0, 0, 1, 0)
+							valL.AutomaticSize = Enum.AutomaticSize.X
+							valL.Font = Enum.Font.GothamMedium
+							valL.TextSize = math.floor(11 * SC)
+							valL.Text = e.Value
+							valL.TextColor3 = C.Text
+							valL.TextXAlignment = Enum.TextXAlignment.Left
+							valL.TextTruncate = Enum.TextTruncate.AtEnd
+							valL.ZIndex = 11
+							valL.Parent = chip
+						end
+
+						chips[e.Key] = {key = keyL, value = valL, chip = chip}
+					end
+				end
+				buildChips()
+
+				local api = {}
+				function api:Set(key, value)
+					local ch = chips[key]
+					if ch and ch.value then ch.value.Text = tostring(value) end
+				end
+				function api:SetItems(newItems)
+					entries = {}
+					if type(newItems) == "table" then
+						if #newItems > 0 then
+							for _, e in ipairs(newItems) do
+								if type(e) == "table" and e[1] ~= nil then
+									entries[#entries + 1] = {Key = tostring(e[1]), Value = e[2] ~= nil and tostring(e[2]) or ""}
+								end
+							end
+						else
+							for k, v in pairs(newItems) do
+								entries[#entries + 1] = {Key = tostring(k), Value = v ~= nil and tostring(v) or ""}
+							end
+							table.sort(entries, function(a, b) return a.Key < b.Key end)
+						end
+					end
+					buildChips()
+				end
+				function api:GetItems()
+					local r = {}
+					for _, e in ipairs(entries) do r[#r + 1] = {e.Key, e.Value} end
+					return r
+				end
+				return api
+			end
+
 			function G:CreateSeparator()
 				local sep = Instance.new("Frame")
 				noHit(sep)
