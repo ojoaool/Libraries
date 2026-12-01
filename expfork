@@ -6424,17 +6424,18 @@ function Library:CreateWindow(cfg)
 						W._activeHidden[activeKey] = true
 					end
 
-					-- chip: label + track na horizontal, AutomaticSize.X (nao sobrepoe)
-					local chip = Instance.new("Frame")
-					noHit(chip)
+					-- chip = o PROPRIO botao (mesmo padrao do CreateToggle original: card
+					-- TextButton + visuais passivos em cima). Sem overlay de hit: nao existe
+					-- area de clique deslocada nem filho em escala dentro de AutomaticSize.
+					local chip = Instance.new("TextButton")
+					chip.AutoButtonColor = false
+					chip.Text = ""
 					chip.BackgroundTransparency = 1
 					chip.AutomaticSize = Enum.AutomaticSize.X
 					chip.Size = UDim2.new(0, 0, 1, 0)
 					chip.ZIndex = 10
 					chip.Parent = row
-
-					local chipList = uiList(chip, 8, Enum.FillDirection.Horizontal, Enum.HorizontalAlignment.Left, Enum.VerticalAlignment.Center)
-					local chipPad = pad(chip, 0, 0, 0, 0)
+					uiList(chip, 8, Enum.FillDirection.Horizontal, Enum.HorizontalAlignment.Left, Enum.VerticalAlignment.Center)
 
 					local lbl = Instance.new("TextLabel")
 					noHit(lbl)
@@ -6478,11 +6479,15 @@ function Library:CreateWindow(cfg)
 					knob.Parent = tBg
 					corner(knob, math.floor(kD / 2))
 
+					-- Tweens no lugar do springBounce: o TweenService substitui o tween
+					-- anterior no mesmo property, entao spam de clique NAO empilha N
+					-- springs concorrentes lutando pela posicao do knob (era o bug).
+					-- Easing Back mantem o overshoot do spring.
 					local function updateToggle(animate, suppressCallback)
 						if toggled then
 							if animate ~= false then
 								tw(fill, 0.3, {BackgroundTransparency = 0.08})
-								springBounce(knob, "Position", UDim2.new(1, -kD - 3, 0.5, 0), 5)
+								tw(knob, 0.25, {Position = UDim2.new(1, -kD - 3, 0.5, 0)}, Enum.EasingStyle.Back)
 								tw(knob, 0.3, {BackgroundColor3 = C.Text})
 								tw(tBg, 0.3, {BackgroundColor3 = accent})
 							else
@@ -6494,7 +6499,7 @@ function Library:CreateWindow(cfg)
 						else
 							if animate ~= false then
 								tw(fill, 0.3, {BackgroundTransparency = 1})
-								springBounce(knob, "Position", UDim2.new(0, 3, 0.5, 0), 5)
+								tw(knob, 0.25, {Position = UDim2.new(0, 3, 0.5, 0)}, Enum.EasingStyle.Back)
 								tw(knob, 0.3, {BackgroundColor3 = C.Dim})
 								tw(tBg, 0.3, {BackgroundColor3 = C.TrackOff})
 							else
@@ -6512,17 +6517,13 @@ function Library:CreateWindow(cfg)
 						if it.Callback and not suppressCallback then task.spawn(it.Callback, toggled) end
 					end
 
-					-- hit sobre o chip inteiro
-					local hit = Instance.new("TextButton")
-					hit.BackgroundTransparency = 1
-					hit.Text = ""
-					hit.Size = UDim2.new(1, 0, 1, 0)
-					hit.ZIndex = 13
-					hit.Parent = chip
-					hit.MouseButton1Click:Connect(function()
+					-- ripple no CARD (fixo, ClipsDescendants) e nao no chip auto-dimensionado:
+					-- o frame do ripple cresce 2.5x e, dentro do chip, inflava o AutomaticSize
+					-- e embaralhava a linha inteira no spam (o original faz igual no card).
+					chip.MouseButton1Click:Connect(function()
 						toggled = not toggled
 						playSound(Sounds.toggle, 0.1, toggled and 1.15 or 0.9)
-						createRipple(chip, accent)
+						createRipple(card, accent)
 						updateToggle()
 					end)
 
