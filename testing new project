@@ -151,7 +151,7 @@ function Section:AddToggle(opts)
 		AutoButtonColor = false,
 		BackgroundColor3 = Theme.Off,
 		Parent = r,
-	}, { corner(9), stroke(Theme.Stroke) })
+	}, { corner(3), stroke(Theme.Stroke) })
 
 	local knob = new("Frame", {
 		AnchorPoint = Vector2.new(0, 0.5),
@@ -159,7 +159,7 @@ function Section:AddToggle(opts)
 		Size = UDim2.fromOffset(12, 12),
 		BackgroundColor3 = Theme.TextDim,
 		Parent = switch,
-	}, { corner(6) })
+	}, { corner(2) })
 
 	local obj = {}
 	local function render(animate)
@@ -306,22 +306,28 @@ function Section:AddDropdown(opts)
 		Parent = btn,
 	})
 	local arrow = text({
-		AnchorPoint = Vector2.new(1, 0.5),
-		Position = UDim2.new(1, -10, 0.5, 0),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(1, -17, 0.5, 0),
 		Size = UDim2.fromOffset(14, 14),
 		Text = "▾",
 		TextColor3 = Theme.TextDim,
 		Parent = btn,
 	})
 
-	local menu = new("Frame", {
+	local menuHeight = #(opts.Options or {}) * 28 + 8
+	local menuWrap = new("Frame", {
 		Size = UDim2.new(1, 0, 0, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundColor3 = Theme.Element,
+		ClipsDescendants = true,
 		Visible = false,
 		LayoutOrder = 3,
 		Parent = holder,
-	}, { corner(6), stroke(Theme.Stroke), list(0), padding(0, 4) })
+	}, { corner(6), stroke(Theme.Stroke) })
+	local menu = new("Frame", {
+		Size = UDim2.new(1, 0, 0, menuHeight),
+		BackgroundTransparency = 1,
+		Parent = menuWrap,
+	}, { list(0), padding(0, 4) })
 
 	local obj = {}
 	function obj:Set(v, silent)
@@ -335,9 +341,31 @@ function Section:AddDropdown(opts)
 		return current
 	end
 
+	local isOpen = false
+	local token = 0
+	local openInfo = TweenInfo.new(0.22, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+	local closeInfo = TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+
+	local function setOpen(state)
+		isOpen = state
+		token += 1
+		local my = token
+		TweenService:Create(arrow, TweenInfo.new(0.2, Enum.EasingStyle.Quad), { Rotation = state and 180 or 0 }):Play()
+		if state then
+			menuWrap.Visible = true
+			TweenService:Create(menuWrap, openInfo, { Size = UDim2.new(1, 0, 0, menuHeight) }):Play()
+		else
+			local tw = TweenService:Create(menuWrap, closeInfo, { Size = UDim2.new(1, 0, 0, 0) })
+			tw.Completed:Connect(function()
+				if my == token then
+					menuWrap.Visible = false
+				end
+			end)
+			tw:Play()
+		end
+	end
 	local function close()
-		menu.Visible = false
-		arrow.Text = "▾"
+		setOpen(false)
 	end
 
 	for i, option in ipairs(opts.Options or {}) do
@@ -365,8 +393,7 @@ function Section:AddDropdown(opts)
 	end
 
 	btn.MouseButton1Click:Connect(function()
-		menu.Visible = not menu.Visible
-		arrow.Text = menu.Visible and "▴" or "▾"
+		setOpen(not isOpen)
 	end)
 	return obj
 end
@@ -478,7 +505,7 @@ function Window:AddTab(opts)
 	local tabIndex = #self.Tabs + 1
 
 	local button = new("TextButton", {
-		Size = UDim2.new(1, 0, 0, 40),
+		Size = UDim2.new(1, 0, 0, 46),
 		Text = "",
 		AutoButtonColor = false,
 		BackgroundColor3 = Theme.Element,
@@ -494,16 +521,16 @@ function Window:AddTab(opts)
 		Parent = button,
 	}, { corner(2) })
 	local iconLbl = text({
-		Position = UDim2.fromOffset(12, 0),
-		Size = UDim2.fromOffset(28, 40),
+		Position = UDim2.fromOffset(10, 0),
+		Size = UDim2.fromOffset(36, 46),
 		Text = opts.Icon or "•",
-		TextSize = 18,
+		TextSize = 28,
 		TextColor3 = Theme.TextDim,
 		Parent = button,
 	})
 	local nameLbl = text({
-		Position = UDim2.fromOffset(46, 0),
-		Size = UDim2.new(1, -80, 1, 0),
+		Position = UDim2.fromOffset(52, 0),
+		Size = UDim2.new(1, -84, 1, 0),
 		Text = opts.Name,
 		Font = Theme.FontBold,
 		TextSize = 14,
@@ -514,7 +541,7 @@ function Window:AddTab(opts)
 	text({
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, -6, 0, 0),
-		Size = UDim2.fromOffset(16, 40),
+		Size = UDim2.fromOffset(16, 46),
 		Text = "⋮",
 		TextSize = 16,
 		TextColor3 = Theme.TextDim,
