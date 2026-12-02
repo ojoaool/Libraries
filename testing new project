@@ -103,12 +103,40 @@ end
 -- Aceita: "rbxassetid://123", 123 (número) ou link http(s) direto para a imagem.
 -- Links http só funcionam em ambientes com writefile + getcustomasset (baixa e usa em cache).
 -- Fora disso, faça upload da imagem no Roblox e use o asset id.
+-- Imagens .webp são convertidas para PNG automaticamente (via wsrv.nl).
 -- confere os primeiros bytes: PNG, JPEG ou BMP
 local function isImageData(body)
 	if type(body) ~= "string" then
 		return false
 	end
 	return body:sub(1, 4) == "\137PNG" or body:sub(1, 3) == "\255\216\255" or body:sub(1, 2) == "BM"
+end
+
+local function isWebp(body)
+	return type(body) == "string" and body:sub(1, 4) == "RIFF" and body:sub(9, 12) == "WEBP"
+end
+
+local function urlEncode(str)
+	return (str:gsub("[^%w%-_%.~]", function(c)
+		return string.format("%%%02X", string.byte(c))
+	end))
+end
+
+-- baixa o conteúdo de uma URL (HttpGet, com request/http_request como alternativa)
+local function download(url)
+	local body
+	local ok = pcall(function()
+		body = game:HttpGet(url)
+	end)
+	if not ok or not body or #body == 0 then
+		local req = (typeof(request) == "function" and request) or (typeof(http_request) == "function" and http_request)
+		if req then
+			pcall(function()
+				body = req({ Url = url, Method = "GET" }).Body
+			end)
+		end
+	end
+	return body
 end
 
 local function resolveImage(src)
@@ -159,26 +187,22 @@ local function resolveImage(src)
 	end
 
 	if not isfile(path) then
-		local body
-		local ok = pcall(function()
-			body = game:HttpGet(src)
-		end)
-		if not ok or not body or #body == 0 then
-			local req = (typeof(request) == "function" and request) or (typeof(http_request) == "function" and http_request)
-			if req then
-				pcall(function()
-					body = req({ Url = src, Method = "GET" }).Body
-				end)
+		local body = download(src)
+		if not body or #body == 0 then
+			warn("[NervUI] Falha ao baixar a imagem: " .. src)
+			return nil
+		end
+
+		-- WebP: o Roblox não aceita, então converte para PNG pelo serviço wsrv.nl e baixa o resultado
+		if isWebp(body) then
+			warn("[NervUI] A imagem é .webp; convertendo para PNG via wsrv.nl...")
+			body = download("https://wsrv.nl/?output=png&url=" .. urlEncode(src))
+			if not body or #body == 0 then
+				warn("[NervUI] Falha ao converter o .webp. Converta manualmente para PNG/JPG.")
+				return nil
 			end
 		end
-		if not body or #body == 0 then
-			warn("[NervUI] Falha ao baixar a imagem de fundo.")
-			return nil
-		end
-		if body:sub(1, 4) == "RIFF" and body:sub(9, 12) == "WEBP" then
-			warn("[NervUI] A imagem é .webp, formato que o Roblox não aceita. Converta para PNG ou JPG.")
-			return nil
-		end
+
 		if not isImageData(body) then
 			local preview = (body:sub(1, 60):gsub("%s+", " "))
 			warn("[NervUI] O link não retornou uma imagem PNG/JPG. Resposta: \"" .. preview .. "\" | Link: " .. src)
