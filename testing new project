@@ -292,7 +292,7 @@ function Section:AddToggle(opts)
 		Size = UDim2.fromOffset(12, 12),
 		BackgroundColor3 = Theme.TextDim,
 		Parent = switch,
-	}, { corner(2) })
+	}, { corner(6) })
 
 	local grain = addGrain(self._bg, switch, 3)
 
