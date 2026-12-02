@@ -178,6 +178,60 @@ local function addGrain(bg, parent, radius)
 	return img
 end
 
+---------------------------------------------------------------- ícones (spritesheet)
+-- Os nomes seguem a ordem da imagem icons3.png (8 colunas), da esquerda p/ direita, de cima p/ baixo.
+local Icons = { sheet = nil }
+Icons.names = {}
+do
+	local order = {
+		"home", "farm", "eye", "globe", "sliders", "moon", "sun", "minus",
+		"plus", "close", "chevron", "check", "checkbox", "square", "chart", "waves",
+		"hook", "stats", "swords", "user", "run", "tools", "activity", "usersearch",
+		"headset", "bug", "gem", "boat", "store", "server", "stopwatch", "save",
+		"palette", "gauge", "logout", "send", "compass", "ban", "bag", "refresh",
+		"download", "trash", "sync", "bolt", "power", "anchor", "keyboard", "search",
+	}
+	for i, n in ipairs(order) do
+		Icons.names[n] = i
+	end
+end
+
+local function iconIndex(icon)
+	if type(icon) == "number" then
+		return icon
+	end
+	if type(icon) == "string" then
+		return Icons.names[icon:lower()]
+	end
+	return nil
+end
+
+-- cria um ImageLabel recortando a célula certa do spritesheet (ou nil se não houver sheet/ícone)
+local function makeIcon(parent, icon, px)
+	local sheet = Icons.sheet
+	local idx = iconIndex(icon)
+	if not (sheet and idx) then
+		return nil
+	end
+	local col = (idx - 1) % sheet.columns
+	local row = math.floor((idx - 1) / sheet.columns)
+	local img = new("ImageLabel", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(px, px),
+		BackgroundTransparency = 1,
+		ImageColor3 = Theme.TextDim,
+		ImageRectOffset = Vector2.new(col * sheet.cell.X, row * sheet.cell.Y),
+		ImageRectSize = sheet.cell,
+		Image = sheet.asset or "",
+		Parent = parent,
+	})
+	if not sheet.asset then
+		table.insert(sheet.images, img)
+	end
+	return img
+end
+
 ---------------------------------------------------------------- Section
 local Section = {}
 Section.__index = Section
@@ -606,14 +660,26 @@ function Window:AddTab(opts)
 		Visible = false,
 		Parent = button,
 	}, { corner(2) })
-	local iconLbl = text({
+	local iconHolder = new("Frame", {
 		Position = UDim2.fromOffset(10, 0),
 		Size = UDim2.fromOffset(36, 46),
-		Text = opts.Icon or "•",
-		TextSize = 28,
-		TextColor3 = Theme.TextDim,
+		BackgroundTransparency = 1,
 		Parent = button,
 	})
+	local iconLbl = makeIcon(iconHolder, opts.Icon, 24)
+	if not iconLbl then
+		local glyph = "•"
+		if type(opts.Icon) == "string" and not Icons.names[opts.Icon:lower()] then
+			glyph = opts.Icon
+		end
+		iconLbl = text({
+			Size = UDim2.fromScale(1, 1),
+			Text = glyph,
+			TextSize = 28,
+			TextColor3 = Theme.TextDim,
+			Parent = iconHolder,
+		})
+	end
 	local nameLbl = text({
 		Position = UDim2.fromOffset(52, 0),
 		Size = UDim2.new(1, -84, 1, 0),
@@ -714,7 +780,12 @@ function Window:AddTab(opts)
 		bar.Visible = active
 		tween(button, { BackgroundTransparency = active and 0 or 1 })
 		nameLbl.TextColor3 = active and Theme.Text or Theme.TextDim
-		iconLbl.TextColor3 = active and Theme.AccentLight or Theme.TextDim
+		local c = active and Theme.AccentLight or Theme.TextDim
+		if iconLbl:IsA("ImageLabel") then
+			tween(iconLbl, { ImageColor3 = c })
+		else
+			iconLbl.TextColor3 = c
+		end
 	end
 
 	button.MouseButton1Click:Connect(function()
@@ -746,7 +817,29 @@ function Window:Destroy()
 end
 
 ---------------------------------------------------------------- Library
-local Library = { Theme = Theme }
+local Library = { Theme = Theme, IconNames = Icons.names }
+
+-- Configura o spritesheet de ícones. Chame ANTES de criar as abas.
+-- Image: asset id ("rbxassetid://123") ou link direto http(s) (precisa de writefile/getcustomasset)
+-- CellSize: tamanho de cada ícone em pixels da imagem ORIGINAL (número ou Vector2)
+-- Columns: quantidade de colunas do sheet
+function Library:SetIconSheet(opts)
+	local cell = opts.CellSize or 64
+	if type(cell) == "number" then
+		cell = Vector2.new(cell, cell)
+	end
+	local sheet = { columns = opts.Columns or 8, cell = cell, images = {} }
+	Icons.sheet = sheet
+	task.spawn(function()
+		local asset = resolveImage(opts.Image)
+		if asset then
+			sheet.asset = asset
+			for _, img in ipairs(sheet.images) do
+				img.Image = asset
+			end
+		end
+	end)
+end
 
 function Library:CreateWindow(opts)
 	opts = opts or {}
