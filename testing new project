@@ -134,7 +134,7 @@ local function resolveImage(src)
 			makefolder(folder)
 		end
 	end)
-	local path = folder .. "/" .. (src:gsub("[^%w]", "_")):sub(-48) .. ".img"
+	local path = folder .. "/" .. (src:gsub("[^%w]", "_")):sub(-48) .. ".png"
 
 	if not isfile(path) then
 		local body
