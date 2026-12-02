@@ -160,9 +160,9 @@ local function resolveImage(src)
 	return ok and asset or nil
 end
 
-local function addGrain(bg, parent)
+local function addGrain(bg, parent, radius)
 	if not (bg and bg.enabled) then
-		return
+		return nil
 	end
 	local img = new("ImageLabel", {
 		Size = UDim2.fromScale(1, 1),
@@ -171,10 +171,11 @@ local function addGrain(bg, parent)
 		Image = bg.asset or "",
 		ZIndex = 0,
 		Parent = parent,
-	}, { corner(6) })
+	}, { corner(radius or 6) })
 	if not bg.asset then
 		table.insert(bg.images, img)
 	end
+	return img
 end
 
 ---------------------------------------------------------------- Section
@@ -239,10 +240,15 @@ function Section:AddToggle(opts)
 		Parent = switch,
 	}, { corner(2) })
 
+	local grain = addGrain(self._bg, switch, 3)
+
 	local obj = {}
 	local function render(animate)
 		local t = animate and 0.15 or 0
 		tween(switch, { BackgroundColor3 = value and Theme.Accent or Theme.Off }, t)
+		if grain then
+			tween(grain, { ImageTransparency = value and 0 or 1 }, t)
+		end
 		tween(knob, {
 			Position = value and UDim2.new(1, -15, 0.5, 0) or UDim2.new(0, 3, 0.5, 0),
 			BackgroundColor3 = value and Color3.new(1, 1, 1) or Theme.TextDim,
@@ -536,6 +542,7 @@ function Tab:AddSection(opts)
 		Frame = frame,
 		Body = body,
 		SubTab = opts.SubTab,
+		_bg = self.Window._bg,
 		_order = 0,
 	}, Section)
 	table.insert(self.Sections, section)
