@@ -99,6 +99,84 @@ local function getGuiParent()
 	return Players.LocalPlayer:WaitForChild("PlayerGui")
 end
 
+---------------------------------------------------------------- imagem de fundo (grain)
+-- Aceita: "rbxassetid://123", 123 (número) ou link http(s) direto para a imagem.
+-- Links http só funcionam em ambientes com writefile + getcustomasset (baixa e usa em cache).
+-- Fora disso, faça upload da imagem no Roblox e use o asset id.
+local function resolveImage(src)
+	if src == nil then
+		return nil
+	end
+	if type(src) == "number" then
+		return "rbxassetid://" .. src
+	end
+	if src:match("^rbxassetid://") or src:match("^rbxasset://") or src:match("^rbxthumb://") then
+		return src
+	end
+	if src:match("^%d+$") then
+		return "rbxassetid://" .. src
+	end
+	if not src:match("^https?://") then
+		return nil
+	end
+
+	local canCache = typeof(writefile) == "function"
+		and typeof(getcustomasset) == "function"
+		and typeof(isfile) == "function"
+	if not canCache then
+		warn("[NervUI] Link http precisa de writefile/getcustomasset. Use um asset id (rbxassetid://...).")
+		return nil
+	end
+
+	local folder = "NervUI"
+	pcall(function()
+		if typeof(isfolder) == "function" and not isfolder(folder) then
+			makefolder(folder)
+		end
+	end)
+	local path = folder .. "/" .. (src:gsub("[^%w]", "_")):sub(-48) .. ".img"
+
+	if not isfile(path) then
+		local body
+		local ok = pcall(function()
+			body = game:HttpGet(src)
+		end)
+		if not ok or not body or #body == 0 then
+			local req = (typeof(request) == "function" and request) or (typeof(http_request) == "function" and http_request)
+			if req then
+				pcall(function()
+					body = req({ Url = src, Method = "GET" }).Body
+				end)
+			end
+		end
+		if not body or #body == 0 then
+			warn("[NervUI] Falha ao baixar a imagem de fundo.")
+			return nil
+		end
+		writefile(path, body)
+	end
+
+	local ok, asset = pcall(getcustomasset, path)
+	return ok and asset or nil
+end
+
+local function addGrain(bg, parent)
+	if not (bg and bg.enabled) then
+		return
+	end
+	local img = new("ImageLabel", {
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		ScaleType = Enum.ScaleType.Crop,
+		Image = bg.asset or "",
+		ZIndex = 0,
+		Parent = parent,
+	}, { corner(6) })
+	if not bg.asset then
+		table.insert(bg.images, img)
+	end
+end
+
 ---------------------------------------------------------------- Section
 local Section = {}
 Section.__index = Section
@@ -437,6 +515,7 @@ function Tab:AddSection(opts)
 			Rotation = 20,
 		}),
 	})
+	addGrain(self.Window._bg, header)
 	text({
 		Size = UDim2.fromScale(1, 1),
 		Text = opts.Name,
@@ -667,6 +746,19 @@ function Library:CreateWindow(opts)
 	local player = Players.LocalPlayer
 	local connections = {}
 
+	local bg = { enabled = opts.Background ~= nil, images = {} }
+	if bg.enabled then
+		task.spawn(function()
+			local asset = resolveImage(opts.Background)
+			if asset then
+				bg.asset = asset
+				for _, img in ipairs(bg.images) do
+					img.Image = asset
+				end
+			end
+		end)
+	end
+
 	local gui = new("ScreenGui", {
 		Name = opts.Name or "NervUI",
 		ResetOnSpawn = false,
@@ -693,6 +785,7 @@ function Library:CreateWindow(opts)
 
 	local brand, brandIcon, brandTitle, brandSub = infoCard(header, 200, 1)
 	brand.BackgroundColor3 = Theme.Accent
+	addGrain(bg, brand)
 	brandIcon.BackgroundTransparency = 1
 	brandTitle.Text = opts.Title or "NERV / DEV"
 	brandSub.Text = opts.Subtitle or ""
@@ -817,6 +910,7 @@ function Library:CreateWindow(opts)
 		Sidebar = sidebar,
 		Content = content,
 		Tabs = {},
+		_bg = bg,
 		_connections = connections,
 	}, Window)
 end
