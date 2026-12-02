@@ -119,6 +119,8 @@ local function resolveImage(src)
 	if not src:match("^https?://") then
 		return nil
 	end
+	-- links "blob" do GitHub viram links raw automaticamente
+	src = (src:gsub("^https?://github%.com/([^/]+)/([^/]+)/blob/", "https://raw.githubusercontent.com/%1/%2/"))
 
 	local canCache = typeof(writefile) == "function"
 		and typeof(getcustomasset) == "function"
@@ -151,6 +153,14 @@ local function resolveImage(src)
 		end
 		if not body or #body == 0 then
 			warn("[NervUI] Falha ao baixar a imagem de fundo.")
+			return nil
+		end
+		if body:sub(1, 4) == "RIFF" and body:sub(9, 12) == "WEBP" then
+			warn("[NervUI] A imagem é .webp, formato que o Roblox não aceita. Converta para PNG ou JPG.")
+			return nil
+		end
+		if body:sub(1, 1) == "<" then
+			warn("[NervUI] O link retornou uma página HTML, não uma imagem. Use o link direto/raw.")
 			return nil
 		end
 		writefile(path, body)
@@ -292,7 +302,7 @@ function Section:AddToggle(opts)
 		Size = UDim2.fromOffset(12, 12),
 		BackgroundColor3 = Theme.TextDim,
 		Parent = switch,
-	}, { corner(6) })
+	}, { corner(2) })
 
 	local grain = addGrain(self._bg, switch, 3)
 
