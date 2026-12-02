@@ -26,7 +26,7 @@ local Theme = {
 
 -- Config.Debug = true imprime no console cada etapa do carregamento de imagens.
 -- Desligue com: UI.Config.Debug = false
-local Config = { Debug = true, Version = 4 }
+local Config = { Debug = true, Version = 5 }
 
 local function dbg(...)
 	if Config.Debug then
@@ -323,6 +323,7 @@ local function addGrain(bg, parent, radius)
 		Size = UDim2.fromScale(1, 1),
 		BackgroundTransparency = 1,
 		ScaleType = Enum.ScaleType.Crop,
+		ImageColor3 = bg.tint or Color3.new(1, 1, 1),
 		Image = bg.asset or "",
 		ZIndex = 0,
 		Parent = parent,
@@ -764,6 +765,8 @@ function Tab:AddSection(opts)
 		Text = opts.Name,
 		Font = Theme.FontBold,
 		TextSize = 12,
+		TextStrokeTransparency = 0.45,
+		TextStrokeColor3 = Color3.new(0, 0, 0),
 		Parent = header,
 	})
 
@@ -1042,7 +1045,13 @@ function Library:CreateWindow(opts)
 	local player = Players.LocalPlayer
 	local connections = {}
 
-	local bg = { enabled = opts.Background ~= nil, images = {} }
+	-- BackgroundDim: 0 = imagem original, 1 = preto. Padrão 0.5 (escurece para o texto ficar legível)
+	local dim = math.clamp(opts.BackgroundDim or 0.5, 0, 1)
+	local bg = {
+		enabled = opts.Background ~= nil,
+		images = {},
+		tint = Color3.new(1 - dim, 1 - dim, 1 - dim),
+	}
 	if bg.enabled then
 		task.spawn(function()
 			local asset = resolveImage(opts.Background)
@@ -1089,6 +1098,10 @@ function Library:CreateWindow(opts)
 	brandTitle.Text = opts.Title or "NERV / DEV"
 	brandSub.Text = opts.Subtitle or ""
 	brandSub.TextColor3 = Theme.Text
+	for _, l in ipairs({ brandTitle, brandSub }) do
+		l.TextStrokeTransparency = 0.45
+		l.TextStrokeColor3 = Color3.new(0, 0, 0)
+	end
 	cardIcon(brandIcon, "gem", "N")
 
 	local _, userIcon, userTitle, userSub = infoCard(header, 200, 2)
