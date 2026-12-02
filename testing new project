@@ -24,6 +24,16 @@ local Theme = {
 	FontBold = Enum.Font.GothamBold,
 }
 
+-- Config.Debug = true imprime no console cada etapa do carregamento de imagens.
+-- Desligue com: UI.Config.Debug = false
+local Config = { Debug = true, Version = 3 }
+
+local function dbg(...)
+	if Config.Debug then
+		print("[NervUI]", ...)
+	end
+end
+
 ---------------------------------------------------------------- helpers
 local function new(class, props, kids)
 	local inst = Instance.new(class)
@@ -139,6 +149,52 @@ local function download(url)
 	return body
 end
 
+-- versão da URL que passa pelo wsrv.nl (converte webp/jpg para PNG e evita problemas de codificação do link)
+local function proxied(url)
+	return "https://wsrv.nl/?output=png&url=" .. urlEncode(url)
+end
+
+local function preview(body)
+	if not body then
+		return "(vazio)"
+	end
+	return (body:sub(1, 60):gsub("[%c%s]+", " "))
+end
+
+local function hexHead(body)
+	if not body then
+		return "-"
+	end
+	local out = {}
+	for i = 1, math.min(8, #body) do
+		out[#out + 1] = string.format("%02X", body:byte(i))
+	end
+	return table.concat(out, " ")
+end
+
+-- tenta baixar direto; se não vier PNG/JPG (404, webp, link mal codificado...), tenta pelo wsrv.nl
+local function fetchImage(src)
+	dbg("baixando:", src)
+	local body = download(src)
+	dbg("resposta direta:", body and #body or 0, "bytes | início:", hexHead(body))
+	if isImageData(body) then
+		return body
+	end
+	if body and #body > 0 and not isWebp(body) then
+		warn("[NervUI] O link direto não retornou uma imagem. Resposta: \"" .. preview(body) .. "\"")
+	end
+
+	local viaProxy = proxied(src)
+	dbg("tentando via wsrv.nl:", viaProxy)
+	body = download(viaProxy)
+	dbg("resposta wsrv.nl:", body and #body or 0, "bytes | início:", hexHead(body))
+	if isImageData(body) then
+		return body
+	end
+	warn("[NervUI] wsrv.nl também não retornou uma imagem. Resposta: \"" .. preview(body) .. "\"")
+	return nil
+end
+
 local function resolveImage(src)
 	if src == nil then
 		return nil
@@ -186,26 +242,11 @@ local function resolveImage(src)
 		end
 	end
 
+	dbg("cache:", path, isfile(path) and "(existe)" or "(novo)")
 	if not isfile(path) then
-		local body = download(src)
-		if not body or #body == 0 then
-			warn("[NervUI] Falha ao baixar a imagem: " .. src)
-			return nil
-		end
-
-		-- WebP: o Roblox não aceita, então converte para PNG pelo serviço wsrv.nl e baixa o resultado
-		if isWebp(body) then
-			warn("[NervUI] A imagem é .webp; convertendo para PNG via wsrv.nl...")
-			body = download("https://wsrv.nl/?output=png&url=" .. urlEncode(src))
-			if not body or #body == 0 then
-				warn("[NervUI] Falha ao converter o .webp. Converta manualmente para PNG/JPG.")
-				return nil
-			end
-		end
-
-		if not isImageData(body) then
-			local preview = (body:sub(1, 60):gsub("%s+", " "))
-			warn("[NervUI] O link não retornou uma imagem PNG/JPG. Resposta: \"" .. preview .. "\" | Link: " .. src)
+		local body = fetchImage(src)
+		if not body then
+			warn("[NervUI] Não foi possível obter a imagem: " .. src)
 			return nil
 		end
 		writefile(path, body)
@@ -216,6 +257,7 @@ local function resolveImage(src)
 		warn("[NervUI] getcustomasset falhou: " .. tostring(asset))
 		return nil
 	end
+	dbg("asset pronto:", asset)
 	return asset
 end
 
@@ -913,7 +955,8 @@ function Window:Destroy()
 end
 
 ---------------------------------------------------------------- Library
-local Library = { Theme = Theme, IconNames = Icons.names }
+local Library = { Theme = Theme, IconNames = Icons.names, Config = Config }
+dbg("NervUI carregada, versão", Config.Version)
 
 -- Configura o spritesheet de ícones. Chame ANTES de criar as abas.
 -- Image: asset id ("rbxassetid://123") ou link direto http(s) (precisa de writefile/getcustomasset)
@@ -954,6 +997,7 @@ function Library:CreateWindow(opts)
 				for _, img in ipairs(bg.images) do
 					img.Image = asset
 				end
+				dbg("fundo aplicado em", #bg.images, "elementos")
 			else
 				warn("[NervUI] Não foi possível carregar a imagem de fundo. Veja os avisos acima.")
 			end
