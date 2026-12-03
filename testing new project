@@ -26,7 +26,7 @@ local Theme = {
 
 -- Config.Debug = true imprime no console cada etapa do carregamento de imagens.
 -- Desligue com: UI.Config.Debug = false
-local Config = { Debug = true, Version = 5 }
+local Config = { Debug = true, Version = 6 }
 
 local function dbg(...)
 	if Config.Debug then
@@ -315,7 +315,7 @@ local function resolveImage(src)
 	return toAsset(path, key)
 end
 
-local function addGrain(bg, parent, radius)
+local function addGrain(bg, parent, radius, tint)
 	if not (bg and bg.enabled) then
 		return nil
 	end
@@ -323,7 +323,7 @@ local function addGrain(bg, parent, radius)
 		Size = UDim2.fromScale(1, 1),
 		BackgroundTransparency = 1,
 		ScaleType = Enum.ScaleType.Crop,
-		ImageColor3 = bg.tint or Color3.new(1, 1, 1),
+		ImageColor3 = tint or bg.tint or Color3.new(1, 1, 1),
 		Image = bg.asset or "",
 		ZIndex = 0,
 		Parent = parent,
@@ -475,12 +475,13 @@ function Section:AddToggle(opts)
 		Parent = switch,
 	}, { corner(2) })
 
-	local grain = addGrain(self._bg, switch, 3)
+	-- toggles usam a textura na cor original (sem escurecer), para ficar clara quando ligado
+	local grain = addGrain(self._bg, switch, 3, Color3.new(1, 1, 1))
 
 	local obj = {}
 	local function render(animate)
 		local t = animate and 0.15 or 0
-		tween(switch, { BackgroundColor3 = value and Theme.Accent or Theme.Off }, t)
+		tween(switch, { BackgroundColor3 = value and Theme.AccentLight or Theme.Off }, t)
 		if grain then
 			tween(grain, { ImageTransparency = value and 0 or 1 }, t)
 		end
@@ -697,11 +698,12 @@ function Section:AddDropdown(opts)
 			Font = Theme.Font,
 			TextSize = 13,
 			TextColor3 = Theme.TextDim,
+			TextXAlignment = (opts.Align == "Left") and Enum.TextXAlignment.Left or Enum.TextXAlignment.Right,
 			AutoButtonColor = false,
 			BackgroundTransparency = 1,
 			LayoutOrder = i,
 			Parent = menu,
-		})
+		}, { padding(12, 0) })
 		item.MouseEnter:Connect(function()
 			item.TextColor3 = Theme.Text
 		end)
