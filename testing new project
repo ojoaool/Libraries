@@ -7,6 +7,7 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
 local Stats = game:GetService("Stats")
+local HttpService = game:GetService("HttpService")
 
 local Theme = {
 	Background = Color3.fromRGB(14, 16, 20),
@@ -26,13 +27,17 @@ local Theme = {
 
 -- Config.Debug = true imprime no console cada etapa do carregamento de imagens.
 -- Desligue com: UI.Config.Debug = false
-local Config = { Debug = true, Version = 7 }
+local Config = { Debug = true, Version = 8 }
 
 local function dbg(...)
 	if Config.Debug then
 		print("[NervUI]", ...)
 	end
 end
+
+-- fonte personalizada: todo texto criado fica registrado para receber o FontFace quando ela carregar
+local FontState = { face = nil, list = setmetatable({}, { __mode = "k" }) }
+local TEXT_CLASSES = { TextLabel = true, TextButton = true, TextBox = true }
 
 ---------------------------------------------------------------- helpers
 local function new(class, props, kids)
@@ -47,6 +52,12 @@ local function new(class, props, kids)
 	end
 	for _, c in ipairs(kids or {}) do
 		c.Parent = inst
+	end
+	if TEXT_CLASSES[class] then
+		FontState.list[inst] = true
+		if FontState.face then
+			inst.FontFace = FontState.face
+		end
 	end
 	inst.Parent = parent
 	return inst
@@ -313,6 +324,128 @@ local function resolveImage(src)
 	end
 
 	return toAsset(path, key)
+end
+
+-- confere a assinatura de um arquivo de fonte (TTF/OTF)
+local function isFontData(body)
+	if type(body) ~= "string" then
+		return false
+	end
+	local h = body:sub(1, 4)
+	return h == "\0\1\0\0" or h == "true" or h == "OTTO"
+end
+
+-- raw.githubusercontent.com -> espelho do jsDelivr (alternativa se o link direto falhar)
+local function fontMirror(url)
+	local u, r, b, path = url:match("^https://raw%.githubusercontent%.com/([^/]+)/([^/]+)/([^/]+)/(.+)$")
+	if u then
+		return "https://cdn.jsdelivr.net/gh/" .. u .. "/" .. r .. "@" .. b .. "/" .. path
+	end
+	return nil
+end
+
+-- baixa o .ttf, cria uma "família de fonte" (.json) e devolve um Font pronto para usar em FontFace
+local function resolveFont(src)
+	if typeof(writefile) ~= "function" or typeof(getcustomasset) ~= "function" or typeof(isfile) ~= "function" then
+		warn("[NervUI] Fonte personalizada precisa de writefile/getcustomasset no executor.")
+		return nil
+	end
+	src = (src:gsub("^https?://github%.com/([^/]+)/([^/]+)/blob/", "https://raw.githubusercontent.com/%1/%2/"))
+
+	local folder = "NervUI"
+	pcall(function()
+		if typeof(isfolder) == "function" and not isfolder(folder) then
+			makefolder(folder)
+		end
+	end)
+	local key = (src:gsub("[^%w]", "_")):sub(-48)
+	local ttfPath = folder .. "/" .. key .. "_v8.ttf"
+	local jsonPath = folder .. "/" .. key .. "_v8.json"
+
+	local valid = false
+	if isfile(ttfPath) then
+		if typeof(readfile) == "function" then
+			local okr, data = pcall(readfile, ttfPath)
+			valid = okr and isFontData(data)
+		else
+			valid = true
+		end
+	end
+	dbg("fonte cache:", valid and "(existe)" or "(novo)")
+
+	if not valid then
+		dbg("baixando fonte:", src)
+		local body = download(src)
+		dbg("fonte (direto):", body and #body or 0, "bytes | início:", hexHead(body))
+		if not isFontData(body) then
+			local alt = fontMirror(src)
+			if alt then
+				dbg("tentando espelho jsDelivr:", alt)
+				body = download(alt)
+				dbg("fonte (jsDelivr):", body and #body or 0, "bytes | início:", hexHead(body))
+			end
+		end
+		if not isFontData(body) then
+			warn("[NervUI] O link não retornou uma fonte TTF/OTF. Resposta: \"" .. preview(body) .. "\" | Link: " .. src)
+			return nil
+		end
+		writefile(ttfPath, body)
+	end
+
+	local okA, ttfAsset = pcall(getcustomasset, ttfPath)
+	if not okA or not ttfAsset then
+		warn("[NervUI] getcustomasset falhou para a fonte: " .. tostring(ttfAsset))
+		return nil
+	end
+
+	local family = {
+		name = "NervFont",
+		faces = {
+			{ name = "Regular", weight = 400, style = "normal", assetId = ttfAsset },
+			{ name = "Bold", weight = 700, style = "normal", assetId = ttfAsset },
+		},
+	}
+	local okW = pcall(writefile, jsonPath, HttpService:JSONEncode(family))
+	if not okW then
+		warn("[NervUI] Não foi possível gravar a família de fonte.")
+		return nil
+	end
+	local okB, famAsset = pcall(getcustomasset, jsonPath)
+	if not okB or not famAsset then
+		warn("[NervUI] getcustomasset falhou para a família de fonte: " .. tostring(famAsset))
+		return nil
+	end
+	local okC, face = pcall(Font.new, famAsset, Enum.FontWeight.Bold, Enum.FontStyle.Normal)
+	if not okC then
+		warn("[NervUI] Font.new falhou: " .. tostring(face))
+		return nil
+	end
+	return face
+end
+
+-- cria um "fundo com textura": carrega a imagem e aplica em todos os elementos registrados
+local function newBg(src, dim, label)
+	dim = math.clamp(dim, 0, 1)
+	local bg = {
+		enabled = src ~= nil,
+		images = {},
+		tint = Color3.new(1 - dim, 1 - dim, 1 - dim),
+	}
+	if bg.enabled then
+		task.spawn(function()
+			local asset = resolveImage(src)
+			if asset then
+				bg.asset = asset
+				for _, img in ipairs(bg.images) do
+					img.Image = asset
+				end
+				dbg(label, "aplicado em", #bg.images, "elementos")
+			else
+				warn("[NervUI] Não foi possível carregar " .. label .. ". Veja os avisos acima.")
+			end
+		end)
+	end
+	return bg
 end
 
 local function addGrain(bg, parent, radius, tint)
@@ -779,13 +912,20 @@ function Tab:AddSection(opts)
 		BackgroundColor3 = Theme.Panel,
 		ClipsDescendants = true,
 		Parent = column,
-	}, { corner(6), stroke(Theme.Stroke), list(0) })
+	}, { corner(6), stroke(Theme.Stroke) })
+	addGrain(self.Window._gray, frame)
+	local holder = new("Frame", {
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundTransparency = 1,
+		Parent = frame,
+	}, { list(0) })
 
 	local header = new("Frame", {
 		Size = UDim2.new(1, 0, 0, 22),
 		BackgroundColor3 = Color3.new(1, 1, 1),
 		LayoutOrder = 0,
-		Parent = frame,
+		Parent = holder,
 	}, {
 		new("UIGradient", {
 			Color = ColorSequence.new(Theme.HeaderA, Theme.HeaderB),
@@ -808,7 +948,7 @@ function Tab:AddSection(opts)
 		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundTransparency = 1,
 		LayoutOrder = 1,
-		Parent = frame,
+		Parent = holder,
 	}, { list(8), padding(14, 14, 14, 14) })
 
 	local section = setmetatable({
@@ -829,13 +969,14 @@ end
 local Window = {}
 Window.__index = Window
 
-local function infoCard(parent, width, order)
+local function infoCard(parent, width, order, gray)
 	local card = new("Frame", {
 		Size = UDim2.fromOffset(width, 56),
 		BackgroundColor3 = Theme.Panel,
 		LayoutOrder = order,
 		Parent = parent,
 	}, { corner(6), stroke(Theme.Stroke) })
+	addGrain(gray, card)
 	local icon = new("Frame", {
 		Position = UDim2.fromOffset(10, 8),
 		Size = UDim2.fromOffset(40, 40),
@@ -1220,31 +1361,39 @@ function Library:SetIconSheet(opts)
 	end)
 end
 
+-- Define a fonte de toda a interface (link .ttf/.otf; precisa de writefile/getcustomasset).
+-- Pode ser chamada antes ou depois de criar a janela: os textos são atualizados quando a fonte carrega.
+function Library:SetFont(src)
+	task.spawn(function()
+		local face = resolveFont(src)
+		if not face then
+			warn("[NervUI] Não foi possível carregar a fonte. Veja os avisos acima.")
+			return
+		end
+		FontState.face = face
+		local n = 0
+		for inst in pairs(FontState.list) do
+			if pcall(function()
+				inst.FontFace = face
+			end) then
+				n += 1
+			end
+		end
+		dbg("fonte aplicada em", n, "textos")
+	end)
+end
+
 function Library:CreateWindow(opts)
 	opts = opts or {}
 	local player = Players.LocalPlayer
 	local connections = {}
 
-	-- BackgroundDim: 0 = imagem original, 1 = preto. Padrão 0.5 (escurece para o texto ficar legível)
-	local dim = math.clamp(opts.BackgroundDim or 0.5, 0, 1)
-	local bg = {
-		enabled = opts.Background ~= nil,
-		images = {},
-		tint = Color3.new(1 - dim, 1 - dim, 1 - dim),
-	}
-	if bg.enabled then
-		task.spawn(function()
-			local asset = resolveImage(opts.Background)
-			if asset then
-				bg.asset = asset
-				for _, img in ipairs(bg.images) do
-					img.Image = asset
-				end
-				dbg("fundo aplicado em", #bg.images, "elementos")
-			else
-				warn("[NervUI] Não foi possível carregar a imagem de fundo. Veja os avisos acima.")
-			end
-		end)
+	-- Background: textura azul (cabeçalhos, card da marca, toggles). BackgroundDim: 0 = original, 1 = preto.
+	-- GrayBackground: textura cinza (janela, painéis das seções, cards e busca). GrayDim: idem.
+	local bg = newBg(opts.Background, opts.BackgroundDim or 0.5, "o fundo azul")
+	local gray = newBg(opts.GrayBackground, opts.GrayDim or 0.55, "o fundo cinza")
+	if opts.Font then
+		self:SetFont(opts.Font)
 	end
 
 	local gui = new("ScreenGui", {
@@ -1262,6 +1411,8 @@ function Library:CreateWindow(opts)
 		BackgroundColor3 = Theme.Background,
 		Parent = gui,
 	}, { corner(10), stroke(Theme.Stroke) })
+
+	addGrain(gray, main, 10)
 
 	-- header (também serve de alça para arrastar)
 	local header = new("Frame", {
@@ -1284,7 +1435,7 @@ function Library:CreateWindow(opts)
 	end
 	cardIcon(brandIcon, "gem", "N")
 
-	local _, userIcon, userTitle, userSub = infoCard(header, 200, 2)
+	local _, userIcon, userTitle, userSub = infoCard(header, 200, 2, gray)
 	userIcon.BackgroundTransparency = 1
 	userTitle.Text = player.DisplayName
 	userSub.Text = "@" .. player.Name
@@ -1297,10 +1448,10 @@ function Library:CreateWindow(opts)
 		end
 	end)
 
-	local _, timeIcon, timeTitle, timeSub = infoCard(header, 220, 3)
+	local _, timeIcon, timeTitle, timeSub = infoCard(header, 220, 3, gray)
 	cardIcon(timeIcon, "stopwatch", "T")
 
-	local _, fpsIcon, fpsTitle, fpsSub = infoCard(header, 216, 4)
+	local _, fpsIcon, fpsTitle, fpsSub = infoCard(header, 216, 4, gray)
 	cardIcon(fpsIcon, "gauge", "i")
 
 	-- atualização de hora / FPS / ping
@@ -1347,6 +1498,7 @@ function Library:CreateWindow(opts)
 		BackgroundColor3 = Theme.Panel,
 		Parent = main,
 	}, { corner(6), stroke(Theme.Stroke) })
+	addGrain(gray, searchFrame)
 	local searchIcon = new("Frame", {
 		Position = UDim2.fromOffset(8, 0),
 		Size = UDim2.fromOffset(20, 34),
@@ -1447,6 +1599,7 @@ function Library:CreateWindow(opts)
 		Tabs = {},
 		Query = "",
 		_bg = bg,
+		_gray = gray,
 		_connections = connections,
 	}, Window)
 
