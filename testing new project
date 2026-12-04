@@ -10,24 +10,24 @@ local Stats = game:GetService("Stats")
 local HttpService = game:GetService("HttpService")
 
 local Theme = {
-	Background = Color3.fromRGB(14, 16, 20),
-	Panel = Color3.fromRGB(18, 20, 25),
-	Element = Color3.fromRGB(27, 29, 35),
-	Stroke = Color3.fromRGB(38, 41, 48),
+	Background = Color3.fromRGB(11, 12, 15), -- fundo da janela (meio preto)
+	Panel = Color3.fromRGB(36, 38, 44), -- grupos/seções e cards (cinza)
+	Element = Color3.fromRGB(24, 26, 31), -- inputs, dropdowns e botões (mais escuro que o grupo)
+	Stroke = Color3.fromRGB(52, 55, 63),
 	Accent = Color3.fromRGB(60, 108, 200),
 	AccentLight = Color3.fromRGB(88, 138, 232),
 	HeaderA = Color3.fromRGB(46, 84, 166),
 	HeaderB = Color3.fromRGB(78, 128, 214),
 	Text = Color3.fromRGB(235, 237, 240),
 	TextDim = Color3.fromRGB(140, 145, 155),
-	Off = Color3.fromRGB(44, 47, 55),
+	Off = Color3.fromRGB(60, 63, 72), -- toggle desligado
 	Font = Enum.Font.GothamMedium,
 	FontBold = Enum.Font.GothamBold,
 }
 
 -- Config.Debug = true imprime no console cada etapa do carregamento de imagens.
 -- Desligue com: UI.Config.Debug = false
-local Config = { Debug = true, Version = 8 }
+local Config = { Debug = true, Version = 9 }
 
 local function dbg(...)
 	if Config.Debug then
