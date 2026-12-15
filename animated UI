@@ -1,13 +1,16 @@
---// FarmUI Library v2.7 (bugfix)
---// Bugs corrigidos vs v2.6:
---//  [1] AddIndicators: referência ao label filho "Dot" era inválida (TextLabel não tem .Dot)
---//  [2] makeColumn: conexão AbsoluteSize nunca desconectada → memory leak
---//  [3] Drag: startInput.Position é Vector3; subtração com posição mouse (Vector2) quebrava no Touch
---//  [4] Window:Toggle(false) ainda rodava tween de entrada e ignorava o parâmetro explícito
---//  [5] minBtn e Toggle desincronizados: Toggle(true) restaurava altura ignorando estado minimizado (duplicado de v2.6, mas incompleto)
---//  [6] Dropdown não fechava ao trocar de aba (lista ficava flutuando)
---//  [7] relayout no dropdown: scale.Scale próximo de 0 durante animação → btnW = infinito
---//  [8] makeColumn: totalCols fixo no momento de AddTab, mas colunas reais criadas podem ser < totalCols
+--// FarmUI Library v2.8 (bugfix)
+--// Corrigido vs v2.7:
+--//  [A] CRÍTICO: closeDropdown era chamada em SelectTab antes de ser declarada (global nil) -> erro ao trocar de aba
+--//  [B] CRÍTICO: colunas se sobrepunham (a 1ª coluna era redimensionada p/ 100% pelo defer/resize com totalCols=1)
+--//  [C] Fontes customizadas baixavam em background e nunca eram aplicadas aos elementos já criados -> CreateWindow agora espera
+--//  [D] CreateWindow duplicado vazava conexões (UIS/Heartbeat) da janela antiga e duplicava o atalho de toggle
+--//  [E] Dropdown aberto não fechava ao arrastar / minimizar / esconder a janela (lista ficava flutuando)
+--//  [F] AddIndicators: row com largura fixa de 400px cortava/estourava chips -> AutomaticSize
+--//  [G] Slider chamava callback a cada movimento mesmo sem o valor mudar
+--//  [H] Mascote baixava 4 frames de mãos (handL/handR) que nunca são exibidos
+--//  [I] download() cacheava respostas "404: Not Found" como se fossem arquivos válidos
+--//  [J] env: usa getgenv() quando existir (getfenv() pode não expor as funções do executor)
+--//  (mantidas as correções 1-8 da v2.7, exceto a 8, que estava incorreta e foi refeita em [B])
 
 local Library = {}
 
@@ -93,7 +96,8 @@ local Fonts = {
 --------------------------------------------------------------------------------
 -- Executor
 --------------------------------------------------------------------------------
-local env = getfenv()
+-- [J] getgenv() primeiro; getfenv() só como fallback
+local env = (getgenv and getgenv()) or getfenv()
 local writefile, isfile   = env.writefile, env.isfile
 local isfolder, makefolder = env.isfolder, env.makefolder
 local getasset = env.getcustomasset or env.getsynasset
@@ -125,7 +129,10 @@ local function download(baseUrl, dir, fileName)
 	local path = dir .. "/" .. safe
 	if not isfile(path) then
 		local data = httpGet(baseUrl .. HttpService:UrlEncode(fileName))
-		if not data then return nil end
+		-- [I] não cacheia respostas de erro
+		if not data or string.sub(data, 1, 3) == "404" or string.sub(data, 1, 4) == "<!DO" then
+			return nil
+		end
 		writefile(path, data)
 	end
 	return path
@@ -314,10 +321,24 @@ end
 -- Janela
 --------------------------------------------------------------------------------
 local lastWindow
+local COL_GAP = 8
 
 function Library:CreateWindow(cfg)
 	cfg = cfg or {}
-	init()
+
+	-- [D] destrói a janela anterior (desconecta UIS/Heartbeat) antes de criar outra
+	if lastWindow then
+		pcall(function() lastWindow:Destroy() end)
+		lastWindow = nil
+	end
+
+	-- [C] espera as fontes customizadas (timeout 10s) para que sejam aplicadas aos elementos
+	do
+		local ready = false
+		init(function() ready = true end)
+		local t0 = os.clock()
+		while not ready and os.clock() - t0 < 10 do task.wait() end
+	end
 
 	local W, H        = cfg.Width or 720, cfg.Height or 490
 	local WINDOW_RADIUS = 22
@@ -381,6 +402,25 @@ function Library:CreateWindow(cfg)
 	}, main)
 
 	tween(scale, { Scale = 1 }, 0.35, Enum.EasingStyle.Back)
+
+	----------------------------------------------------------------------------
+	-- Estado do dropdown
+	-- [A] declarado ANTES de SelectTab/Toggle/drag, que o utilizam
+	----------------------------------------------------------------------------
+	local openList, catcher
+
+	local function closeDropdown()
+		local list_  = openList
+		local catch_ = catcher
+		openList = nil
+		catcher  = nil
+		if list_  and list_.Parent  then list_:Destroy()  end
+		if catch_ and catch_.Parent then catch_:Destroy() end
+	end
+
+	local KNOB_ON  = UDim2.new(1, -16, 0.5, 0)
+	local KNOB_OFF = UDim2.new(0, 2,   0.5, 0)
+	local OPT_H   = 20
 
 	----------------------------------------------------------------------------
 	-- Header
@@ -452,9 +492,10 @@ function Library:CreateWindow(cfg)
 		local ANNOYED = { "angry", "huff", "grumpy", "ow", "dizzy" }
 		local SHY    = { "shyGlance", "blushAway", "flustered" }
 
+		-- [H] sem handL/handR (nunca são exibidos)
 		local ALL = {
 			"angry","blink","blushAway","boop","denial","dizzy","excited","flustered","grumpy",
-			"handL","handL-hands","handR","handR-hands","huff","laugh","lookDown","lookL","lookR",
+			"huff","laugh","lookDown","lookL","lookR",
 			"lookUp","mouth1","mouth2","mouth3","nervous","ow","pat","poke","pout","shyGlance",
 			"sleep","smug","squint","wink","yawn",
 		}
@@ -738,7 +779,6 @@ function Library:CreateWindow(cfg)
 	function Window:SelectTab(name)
 		if currentTab == name or not pages[name] then return end
 
-		-- [FIX 6] Fecha dropdown ao trocar de aba
 		closeDropdown()
 
 		local prev = currentTab
@@ -761,7 +801,7 @@ function Library:CreateWindow(cfg)
 			local oldPage = pages[prev]
 			tween(oldPage, { Position = UDim2.fromOffset(-PAGE_SLIDE * dir, 0), GroupTransparency = 1 }, 0.22, Enum.EasingStyle.Quad)
 			task.delay(0.24, function()
-				if currentTab ~= prev then oldPage.Visible = false end
+				if currentTab ~= prev and oldPage.Parent then oldPage.Visible = false end
 			end)
 		end
 	end
@@ -783,6 +823,7 @@ function Library:CreateWindow(cfg)
 	}, toastHolder)
 
 	function Window:Notify(text, color)
+		if not toastHolder.Parent then return end
 		local f = new("Frame", {
 			Size                  = UDim2.fromOffset(0, 34),
 			AutomaticSize         = Enum.AutomaticSize.X,
@@ -810,25 +851,6 @@ function Library:CreateWindow(cfg)
 			if f and f.Parent then f:Destroy() end
 		end)
 	end
-
-	----------------------------------------------------------------------------
-	-- Dropdown state
-	----------------------------------------------------------------------------
-	local openList, catcher
-
-	-- [closeDropdown definida antes de SelectTab para que SelectTab possa chamá-la]
-	local function closeDropdown()
-		local list_ = openList
-		local catch_ = catcher
-		openList = nil
-		catcher  = nil
-		if list_  and list_.Parent  then list_:Destroy()  end
-		if catch_ and catch_.Parent then catch_:Destroy() end
-	end
-
-	local KNOB_ON  = UDim2.new(1, -16, 0.5, 0)
-	local KNOB_OFF = UDim2.new(0, 2,   0.5, 0)
-	local OPT_H   = 20
 
 	----------------------------------------------------------------------------
 	-- Componentes (CardMethods)
@@ -875,6 +897,8 @@ function Library:CreateWindow(cfg)
 		}, sw)
 		corner(knob, 7)
 
+		-- Obs.: um toggle criado com default = true NÃO chama o callback na criação.
+		-- Chame api.Set(true) depois de criar se precisar aplicar o estado inicial.
 		local state = default
 		local function set(v, silent)
 			state = v and true or false
@@ -946,7 +970,9 @@ function Library:CreateWindow(cfg)
 			local bSize = bar.AbsoluteSize.X
 			if bSize <= 0 then return end
 			local a = math.clamp((x - bPos) / bSize, 0, 1)
-			setValue(min + (max - min) * a)
+			-- [G] só dispara se o valor (arredondado) mudou
+			local v = math.clamp(math.floor(min + (max - min) * a + 0.5), min, max)
+			if v ~= value then setValue(v) end
 		end
 
 		row.InputBegan:Connect(function(i)
@@ -997,14 +1023,12 @@ function Library:CreateWindow(cfg)
 
 		local maxOpt = 0
 		for _, opt in ipairs(options) do
-			maxOpt = math.max(maxOpt, getTextWidth(opt .. "  ▾", 11))
+			maxOpt = math.max(maxOpt, getTextWidth(tostring(opt) .. "  ▾", 11))
 		end
 		local needBtn = maxOpt + 16
 		local labelW  = getTextWidth(text, 12)
 		local MIN_BTN = 64
 
-		-- [FIX 7] relayout usa scale.Scale com clamp para evitar divisão por scale ~0
-		local relayoutConn
 		local function relayout()
 			local safeScale = math.max(scale.Scale, 0.1)
 			local rowW = row.AbsoluteSize.X / safeScale
@@ -1013,8 +1037,7 @@ function Library:CreateWindow(cfg)
 			btn.Size = UDim2.fromOffset(btnW, 20)
 			lbl.Size = UDim2.new(1, -(btnW + 8), 1, 0)
 		end
-		relayoutConn = row:GetPropertyChangedSignal("AbsoluteSize"):Connect(relayout)
-		track(relayoutConn)
+		track(row:GetPropertyChangedSignal("AbsoluteSize"):Connect(relayout))
 		task.defer(relayout)
 
 		btn.MouseButton1Click:Connect(function()
@@ -1187,14 +1210,13 @@ function Library:CreateWindow(cfg)
 
 	----------------------------------------------------------------------------
 	-- Coluna / Card
+	-- [B] Larguras definidas por UDim (escala + offset), sem conexões de resize:
+	--     cada coluna ocupa 1/n da largura menos a sua fatia do espaçamento.
+	--     Quem recalcula é a Tab (relayoutColumns), toda vez que uma coluna é adicionada.
 	----------------------------------------------------------------------------
-	-- [FIX 8] makeColumn recebe totalCols no momento de AddColumn (não de AddTab),
-	--         permitindo que Tab:AddColumn calcule com o número real de colunas criadas.
-	--         A largura é recalculada a cada resize via AbsoluteSize do pai.
-	--         A conexão de resize é trackeada na janela para ser desconectada no Destroy.
-	local function makeColumn(parent, totalCols, trackFn)
-		local GAP  = 8
+	local function makeColumn(parent)
 		local col  = new("ScrollingFrame", {
+			Size                      = UDim2.fromScale(1, 1),
 			BackgroundTransparency    = 1,
 			BorderSizePixel           = 0,
 			ScrollBarThickness        = 0,
@@ -1203,18 +1225,7 @@ function Library:CreateWindow(cfg)
 			AutomaticCanvasSize       = Enum.AutomaticSize.Y,
 			ScrollingDirection        = Enum.ScrollingDirection.Y,
 		}, parent)
-
-		-- [FIX 2] conexão trackeada via trackFn (que é o track() da janela)
-		local function resizeCol()
-			local parentW = parent.AbsoluteSize.X
-			if parentW <= 0 then return end
-			local colW = (parentW - GAP * (totalCols - 1)) / totalCols
-			col.Size = UDim2.new(0, math.floor(colW), 1, 0)
-		end
-		trackFn(parent:GetPropertyChangedSignal("AbsoluteSize"):Connect(resizeCol))
-		task.defer(resizeCol)
-
-		list(col, GAP)
+		list(col, COL_GAP)
 
 		local Column = { Frame = col }
 
@@ -1340,14 +1351,25 @@ function Library:CreateWindow(cfg)
 
 		local Tab       = { Name = name, Page = page }
 		local top       = opts.ContentTop or 52
-		local totalCols = opts.Columns    or 3
+		local minCols   = opts.Columns    -- opcional: reserva largura p/ N colunas mesmo com menos criadas
 		local colsFrame
-		local colCount  = 0  -- número real de colunas criadas neste tab
+		local columns   = {}
+
+		local function relayoutColumns()
+			local n = math.max(#columns, minCols or 0)
+			if n == 0 then return end
+			local gapShare = COL_GAP * (n - 1) / n
+			for _, c in ipairs(columns) do
+				c.Frame.Size = UDim2.new(1 / n, -gapShare, 1, 0)
+			end
+		end
 
 		function Tab:AddIndicators(items)
+			-- [F] AutomaticSize em vez de largura fixa de 400px
 			local row = new("Frame", {
 				Position              = UDim2.fromOffset(16, 12),
-				Size                  = UDim2.new(0, 400, 0, 26),
+				Size                  = UDim2.fromOffset(0, 26),
+				AutomaticSize         = Enum.AutomaticSize.X,
 				BackgroundTransparency = 1,
 			}, page)
 			list(row, 6, Enum.FillDirection.Horizontal)
@@ -1356,9 +1378,6 @@ function Library:CreateWindow(cfg)
 			function api.Set(n, on)
 				local c = chips[n]
 				if not c then return end
-
-				-- [FIX 1] Acessa o label "Dot" pelo nome via FindFirstChild
-				--         (antes: c.Dot → indexação inválida em TextLabel)
 				local dot = c:FindFirstChild("Dot")
 				tween(c,   { BackgroundColor3 = on and Color3.fromRGB(34, 60, 48) or T.card }, 0.2)
 				tween(c,   { TextColor3 = on and T.text or Color3.fromRGB(190, 190, 202) }, 0.2)
@@ -1379,8 +1398,7 @@ function Library:CreateWindow(cfg)
 				}, row)
 				pad(c, 0, 12, 0, 24)
 				corner(c, 13)
-				-- [FIX 1] Label filho com Name = "Dot" para ser encontrado por FindFirstChild
-				local dot = label(c, "●", {
+				label(c, "●", {
 					Name       = "Dot",
 					Position   = UDim2.fromOffset(-14, 0),
 					Size       = UDim2.fromOffset(10, 26),
@@ -1430,31 +1448,12 @@ function Library:CreateWindow(cfg)
 					Size                  = UDim2.new(1, -32, 1, -(top + 12)),
 					BackgroundTransparency = 1,
 				}, page)
-				new("UIListLayout", {
-					FillDirection  = Enum.FillDirection.Horizontal,
-					Padding        = UDim.new(0, 8),
-					SortOrder      = Enum.SortOrder.LayoutOrder,
-				}, colsFrame)
+				list(colsFrame, COL_GAP, Enum.FillDirection.Horizontal)
 			end
-			colCount += 1
-			-- [FIX 8] usa colCount real ao invés de totalCols fixo do opts
-			local actualCols = math.min(colCount, totalCols)
-			local col = makeColumn(colsFrame, actualCols, track)
-			col.Frame.LayoutOrder = colCount
-
-			-- Recalcula todas as colunas existentes quando uma nova é adicionada
-			-- para que larguras sejam redistribuídas corretamente
-			for _, child in ipairs(colsFrame:GetChildren()) do
-				if child:IsA("ScrollingFrame") then
-					local parentW = colsFrame.AbsoluteSize.X
-					if parentW > 0 then
-						local GAP = 8
-						local colW = (parentW - GAP * (colCount - 1)) / colCount
-						child.Size = UDim2.new(0, math.floor(colW), 1, 0)
-					end
-				end
-			end
-
+			local col = makeColumn(colsFrame)
+			col.Frame.LayoutOrder = #columns + 1
+			table.insert(columns, col)
+			relayoutColumns()
 			return col
 		end
 
@@ -1480,16 +1479,13 @@ function Library:CreateWindow(cfg)
 
 	local minimized = false
 
-	-- [FIX 4+5] Toggle corrigido:
-	--   - parâmetro explícito (true/false) é respeitado antes de calcular o default
-	--   - tween de entrada só roda quando a janela estava oculta e agora vai aparecer
-	--   - altura restaurada levando em conta estado minimizado
 	function Window:Toggle(state)
 		if state == nil then
 			state = not root.Visible
 		end
-		if state == root.Visible then return end  -- sem mudança, ignora
+		if state == root.Visible then return end
 
+		closeDropdown() -- [E]
 		root.Visible = state
 		if state then
 			scale.Scale = 0.94
@@ -1504,6 +1500,7 @@ function Library:CreateWindow(cfg)
 	end)
 
 	minBtn.MouseButton1Click:Connect(function()
+		closeDropdown() -- [E]
 		minimized   = not minimized
 		body.Visible = not minimized
 		tween(root, {
@@ -1515,10 +1512,9 @@ function Library:CreateWindow(cfg)
 		local dragging, startPos, startInputPos
 		header.InputBegan:Connect(function(i)
 			if isPress(i) then
+				closeDropdown() -- [E]
 				dragging      = true
 				startPos      = root.Position
-				-- [FIX 3] guarda apenas X/Y como Vector2 para evitar incompatibilidade
-				--         entre Vector3 (Touch) e Vector2 (Mouse)
 				startInputPos = Vector2.new(i.Position.X, i.Position.Y)
 			end
 		end)
