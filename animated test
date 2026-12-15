@@ -1,5 +1,5 @@
 --[[
-	NERV UI Library v1.3.3 (Compact Sidebar + No Tab Underline + Full Scale)
+	NERV UI Library v1.3.4 (Compact Sidebar + No Tab Underline + Full Scale)
 	Biblioteca de UI pra executor (Roblox). Hospede este arquivo no GitHub e use:
 
 		local Library = loadstring(game:HttpGet("https://raw.githubusercontent.com/USUARIO/REPO/main/NervLib.lua"))()
@@ -13,11 +13,11 @@
 	=========================== REFERÊNCIA RÁPIDA ===========================
 	Library:CreateWindow({
 		Title, Subtitle, Logo, LogoFallback, Size = Vector2, ToggleKey = Enum.KeyCode,
-		ConfigFile, Id, Scale = 1, -- Agora o padrão é 1 (100%). Use >1 para aumentar além do original.
+		ConfigFile, Id, Scale = 1, -- padrão 1 (100%). Use >1 para aumentar além do original.
 	}) -> Window
 
 	Window:AddPage({Name, Icon, IconFallback, Columns = 1|2}) -> Page
-	Window:AddSettingsPage()            -- página pronta: notificações, escala, atalho, reset, unload
+	Window:AddSettingsPage()            -- página pronta: notificações, atalho, escala, reset, unload
 	Window:AddMascot({...}) -> Mascot   -- personagem que reage ao mouse/cliques/notificações (veja abaixo)
 	Window:Notify(title, message, kind) -- kind: "info" | "success" | "error"
 	Window:Toggle() / SetVisible(bool) / Unload()
@@ -35,20 +35,25 @@
 	Tab:AddCard({...}) -> Card           (Side = 1/"Left" ou 2/"Right")
 	Tab:Select()
 
-	Card:AddToggle        {Title, Description, Default, Flag, Callback(on), Notify}
-	Card:AddDropdown      {Title, Description, Options, Default (valor ou índice), Flag, Callback(value, index)}
-	Card:AddMultiDropdown {Title, Description, Options, Default (tabela ou valor), Flag, Callback(lista)}
-	Card:AddSlider        {Title, Description, Min, Max, Default, Step, Suffix, Flag, Callback(value, committed)}
+	Card:AddToggle        {Title, Description, Default, Flag, Callback(on), Notify, CallOnLoad}
+	Card:AddDropdown      {Title, Description, Options, Default (valor ou índice), Flag, Callback(value, index), CallOnLoad}
+	Card:AddMultiDropdown {Title, Description, Options, Default (tabela ou valor), Flag, Callback(lista), CallOnLoad}
+	Card:AddSlider        {Title, Description, Min, Max, Default, Step, Suffix, Flag, Callback(value, committed), CallOnLoad}
 	Card:AddProgressBar   {Title, Description, Min, Max, Default, Suffix, Flag}  -> Set(valor, animar)/SetMax(n)
+	                      (progresso NÃO é restaurado do arquivo salvo)
 	Card:AddKeybind       {Title, Description, Default = Enum.KeyCode, Flag, Callback(), OnChanged(keyCode)}
 	                      Callback = roda ao APERTAR a tecla | OnChanged = roda quando o usuário TROCA a tecla
 	                      retorno: Get() / Set(key, silent) / SetEnabled(bool) / IsEnabled()
-	Card:AddTextbox       {Title, Description, Placeholder, Default, ButtonText, Flag, Callback(text)}
+	Card:AddTextbox       {Title, Description, Placeholder, Default, ButtonText, Flag, Callback(text), CallOnLoad}
 	Card:AddButton        {Title, Description, ButtonText, Danger, Callback()}
 	Card:AddLabel         {Text, Bold, Muted, Color, Height} -> {SetText, SetColor}
 	Card:AddSeparator()
 
 	Em todos os componentes com valor, Set(valor, silent) com silent = true NÃO dispara o Callback.
+
+	IMPORTANTE: valores restaurados do arquivo salvo NÃO disparam o Callback sozinhos.
+	Use CallOnLoad = true nos componentes cujo estado precisa ser reaplicado ao carregar
+	(ex.: um toggle de Auto Farm que estava ligado).
 
 	Ícones aceitam: "rbxassetid://123", número, ou "gh:caminho/no/repo.png" (baixa do GitHub).
 
@@ -104,7 +109,7 @@ local COLORS = {
 }
 
 local Library = {
-	Version = "1.3.3",
+	Version = "1.3.4",
 	Colors = COLORS,
 	CacheDir = "NervLib",
 	Github = {
@@ -447,6 +452,10 @@ local function createChevron(parent)
 	return icon, setOpen
 end
 
+local function decimalsOf(n)
+	return #((tostring(n):match("%.(%d+)")) or "")
+end
+
 function Library:CreateWindow(opts)
 	opts = opts or {}
 	ensureFonts()
@@ -458,9 +467,9 @@ function Library:CreateWindow(opts)
 	local WINDOW_H = (opts.Size and opts.Size.Y) or 640
 	local FADE_SPEED = 0.18
 	local MAX_TOASTS = 4
-	
-	-- CORREÇÃO AQUI: Padrão alterado de 0.95 para 1 (100% do tamanho original)
-	local FIXED_SCALE = opts.Scale or 1 
+
+	-- Padrão 1 (100% do tamanho original); ajustável em runtime pela página de Settings
+	local FIXED_SCALE = opts.Scale or 1
 	local topExtra = 0
 
 	env.__NervLibWindows = env.__NervLibWindows or {}
@@ -766,6 +775,8 @@ function Library:CreateWindow(opts)
 		local flag = o.Flag
 		local min, max = o.Min or 0, o.Max or 100
 		local step = o.Step or 1
+		if step <= 0 then step = 1 end
+		local decimals = math.max(decimalsOf(step), decimalsOf(min))
 		local suffix = o.Suffix or ""
 
 		local row = newFrame({Name = "SliderRow", Size = UDim2.new(1, 0, 0, 68), BackgroundTransparency = 1}, body)
@@ -817,7 +828,8 @@ function Library:CreateWindow(opts)
 		local function snap(value)
 			value = math.clamp(value, min, max)
 			value = math.floor((value - min) / step + 0.5) * step + min
-			return math.clamp(value, min, max)
+			value = math.clamp(value, min, max)
+			return tonumber(string.format("%." .. decimals .. "f", value)) or value
 		end
 
 		local currentValue = snap(saved(flag, o.Default or min))
@@ -844,7 +856,9 @@ function Library:CreateWindow(opts)
 		local isDragging = false
 
 		local function updateFromInput(input)
-			local ratio = math.clamp((input.Position.X - sliderTrack.AbsolutePosition.X) / sliderTrack.AbsoluteSize.X, 0, 1)
+			local width = sliderTrack.AbsoluteSize.X
+			if width <= 0 then return end
+			local ratio = math.clamp((input.Position.X - sliderTrack.AbsolutePosition.X) / width, 0, 1)
 			local newValue = snap(min + (max - min) * ratio)
 			if newValue ~= currentValue then
 				currentValue = newValue
@@ -928,8 +942,9 @@ function Library:CreateWindow(opts)
 			Corner = 4,
 		}, progressTrack)
 
-		local currentValue = math.clamp(saved(flag, o.Default or min), min, max)
-		initFlag(flag, currentValue)
+		-- progresso não é restaurado do arquivo salvo e não dispara evento/save
+		local currentValue = math.clamp(o.Default or min, min, max)
+		if flag then Window.Flags[flag] = currentValue end
 		local fillTween
 
 		local function render(animate)
@@ -954,7 +969,7 @@ function Library:CreateWindow(opts)
 		function api:SetValue(value, animate)
 			currentValue = math.clamp(value, min, max)
 			render(animate ~= false)
-			setFlag(flag, currentValue)
+			if flag then Window.Flags[flag] = currentValue end
 		end
 		api.Set = api.SetValue
 		function api:SetMax(newMax)
@@ -1263,19 +1278,21 @@ function Library:CreateWindow(opts)
 	track(UserInputService.InputBegan:Connect(function(input, gameProcessed)
 		if input.UserInputType ~= Enum.UserInputType.Keyboard then return end
 
-		if input.KeyCode == Enum.KeyCode.B and not gameProcessed
-			and UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then
-			if toggleKeybindViewer then
-				toggleKeybindViewer()
-				return
-			end
-		end
-
-		if gameProcessed then return end
+		-- Esc chega com gameProcessed = true (menu do Roblox), então vem antes do filtro
 		if input.KeyCode == Enum.KeyCode.Escape and closeOpenDropdown then
 			closeAnyOpenDropdown()
 			return
 		end
+
+		if gameProcessed then return end
+
+		if input.KeyCode == Enum.KeyCode.B and toggleKeybindViewer
+			and (UserInputService:IsKeyDown(Enum.KeyCode.LeftControl)
+			or UserInputService:IsKeyDown(Enum.KeyCode.RightControl)) then
+			toggleKeybindViewer()
+			return
+		end
+
 		if isAnyKeybindListening or os.clock() < keybindCooldownUntil then return end
 		if UserInputService:GetFocusedTextBox() then return end
 
@@ -1486,6 +1503,7 @@ function Library:CreateWindow(opts)
 			Position = UDim2.new(0, 0, 0, 40),
 			BackgroundColor3 = COLORS.Field,
 			Corner = 7,
+			ClipsDescendants = true,
 		}, row)
 		stroke(inputBox, COLORS.PanelBorder, 1)
 
@@ -1527,7 +1545,7 @@ function Library:CreateWindow(opts)
 
 		actionBtn.MouseButton1Click:Connect(submit)
 		textBox.FocusLost:Connect(function(enterPressed)
-			if enterPressed then submit() end
+			if enterPressed then submit() else setFlag(flag, textBox.Text) end
 		end)
 
 		addDivider(row)
@@ -1686,8 +1704,8 @@ function Library:CreateWindow(opts)
 	applyScale = function()
 		local screen = screenGui.AbsoluteSize
 		if screen.X <= 0 or screen.Y <= 0 then return end
-		local fitMax = math.min((screen.X - 20) / WINDOW_W, (screen.Y - 20 - topExtra) / WINDOW_H)
-		-- CORREÇÃO AQUI: Agora respeita o FIXED_SCALE (que padrão é 1), permitindo 100% do tamanho
+		-- topExtra está em unidades sem escala: entra no denominador, junto com a altura da janela
+		local fitMax = math.min((screen.X - 20) / WINDOW_W, (screen.Y - 20) / (WINDOW_H + topExtra))
 		uiScale.Scale = math.clamp(math.min(fitMax, FIXED_SCALE), 0.4, 1.5)
 		clampWindow()
 	end
@@ -1715,6 +1733,7 @@ function Library:CreateWindow(opts)
 	local activeToasts = {}
 
 	showNotification = function(toastTitle, message, kind)
+		if unloaded then return end
 		if Window.OnNotify then Window.OnNotify(kind) end
 		if not notificationsEnabled() and kind ~= "error" then return end
 
@@ -2104,6 +2123,7 @@ function Library:CreateWindow(opts)
 		searchInput.TextSize = 14
 		searchInput.TextXAlignment = Enum.TextXAlignment.Left
 		searchInput.ClearTextOnFocus = false
+		searchInput.ClipsDescendants = true
 		searchInput.Parent = searchBox
 
 		local minimizeBtn = newButton({
@@ -2175,7 +2195,8 @@ function Library:CreateWindow(opts)
 		BackgroundTransparency = 1,
 	}, rightContainer)
 
-	newFrame({
+	-- some quando a página não tem abas (evita faixa vazia + linha dupla)
+	local tabBarDivider = newFrame({
 		Name = "TabBarDivider",
 		Size = UDim2.new(1, -28, 0, 1),
 		Position = UDim2.new(0, 14, 0, 102),
@@ -2293,6 +2314,11 @@ function Library:CreateWindow(opts)
 		local tab = currentPage and currentPage.CurrentTab
 		placeholderPage.Visible = currentPage ~= nil and (tab == nil or #tab.Cards == 0)
 		placeholderTitle.Text = tab and tab.Name or (currentPage and currentPage.Name or "")
+
+		local hasTabs = currentPage ~= nil and #currentPage.Tabs > 1
+		tabBarDivider.Visible = hasTabs
+		contentCanvas.Position = UDim2.new(0, 14, 0, hasTabs and 114 or 70)
+		contentCanvas.Size = UDim2.new(1, -28, 1, hasTabs and -122 or -78)
 
 		pageTitleLabel.Text = currentPage and currentPage.Name or title
 		local index = currentPage and table.find(pages, currentPage) or 1
@@ -2672,6 +2698,22 @@ function Library:CreateWindow(opts)
 				setUiVisible(not mainFrame.Visible)
 			end,
 		})
+		ui:AddSlider({
+			Title = "Escala da UI",
+			Description = "Tamanho da janela (aplica ao soltar).",
+			Flag = "Settings.Scale",
+			Min = 60,
+			Max = 150,
+			Step = 5,
+			Suffix = "%",
+			Default = math.floor(FIXED_SCALE * 100 + 0.5),
+			CallOnLoad = true,
+			Callback = function(value, committed)
+				if not committed then return end
+				FIXED_SCALE = value / 100
+				applyScale()
+			end,
+		})
 
 		local data = page:AddCard({Title = "DADOS", IconFallback = "💾"})
 		data:AddButton({
@@ -2956,6 +2998,9 @@ function Library:CreateWindow(opts)
 			"mouth1", "mouth2", "mouth3", "nervous", "ow", "pat", "poke", "pout",
 			"shyGlance", "sleep", "smug", "squint", "wink", "yawn",
 		}
+		-- garante que um Idle customizado também seja baixado
+		if not table.find(NAMES, idleName) then table.insert(NAMES, idleName) end
+
 		local MOUTHS = {"mouth1", "mouth2", "mouth3"}
 		local function pick(t) return t[math.random(#t)] end
 
