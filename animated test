@@ -1,5 +1,5 @@
 --[[
-	NERV UI Library v1.3.4 (Compact Sidebar + No Tab Underline + Full Scale)
+	NERV UI Library v1.3.5 (Compact Sidebar + No Tab Underline + Full Scale)
 	Biblioteca de UI pra executor (Roblox). Hospede este arquivo no GitHub e use:
 
 		local Library = loadstring(game:HttpGet("https://raw.githubusercontent.com/USUARIO/REPO/main/NervLib.lua"))()
@@ -9,6 +9,14 @@
 		local Card   = Page:AddCard({Title = "FARM"})
 
 		Card:AddToggle({Title = "Auto Farm", Flag = "AutoFarm", Callback = function(on) end})
+
+	=========================== CHANGELOG v1.3.5 ===========================
+	- FIX: erro ao abrir o MultiDropdown (UIStroke não tem a propriedade ZIndex).
+	- FIX: UIStroke em TextButton desenhava contorno no TEXTO em vez da borda
+	       (agora sempre ApplyStrokeMode = Border).
+	- FIX: troca de página/aba podia travar para sempre se algo desse erro no meio do fade.
+	- FIX: erro no callback do mascote (OnNotify) não quebra mais as notificações.
+	- FIX: separadores (AddSeparator) agora somem junto com a busca em vez de ficarem sobrando.
 
 	=========================== REFERÊNCIA RÁPIDA ===========================
 	Library:CreateWindow({
@@ -109,7 +117,7 @@ local COLORS = {
 }
 
 local Library = {
-	Version = "1.3.4",
+	Version = "1.3.5",
 	Colors = COLORS,
 	CacheDir = "NervLib",
 	Github = {
@@ -235,6 +243,8 @@ end
 
 local function stroke(inst, color, thickness)
 	local s = Instance.new("UIStroke")
+	-- FIX: em TextButton/TextLabel o modo padrão (Contextual) contorna o TEXTO, não a borda
+	s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	s.Color = color or COLORS.PanelBorder
 	s.Thickness = thickness or 1
 	s.Parent = inst
@@ -576,7 +586,7 @@ function Library:CreateWindow(opts)
 	end
 
 	local function registerRow(entry, row, text)
-		entry.rows[#entry.rows + 1] = {frame = row, text = string.lower(text)}
+		entry.rows[#entry.rows + 1] = {frame = row, text = string.lower(tostring(text or ""))}
 	end
 
 	local function addRowHeader(row, rowTitle, description, widthScale)
@@ -1155,8 +1165,8 @@ function Library:CreateWindow(opts)
 					Corner = 4,
 				}, optionBtn)
 				checkbox.ZIndex = 203
+				-- FIX: UIStroke não possui ZIndex (a linha antiga gerava erro ao abrir o dropdown)
 				local cbStroke = stroke(checkbox, isOn and COLORS.Accent or COLORS.PanelBorder, 1)
-				cbStroke.ZIndex = 203
 
 				local check = newLabel({
 					Name = "Check",
@@ -1612,9 +1622,11 @@ function Library:CreateWindow(opts)
 		return api
 	end
 
-	local function addSeparator(body)
+	local function addSeparator(body, entry)
 		local line = newFrame({Name = "Separator", Size = UDim2.new(1, 0, 0, 1), BackgroundColor3 = COLORS.Divider}, body)
 		line.LayoutOrder = nextOrder(body)
+		-- FIX: registra o separador para que a busca também o esconda
+		registerRow(entry, line, "")
 		return {Row = line}
 	end
 
@@ -1638,7 +1650,7 @@ function Library:CreateWindow(opts)
 		api.AddButton = wrap(addButton)
 		api.AddLabel = wrap(addLabel)
 		function api:AddSeparator()
-			local result = addSeparator(body)
+			local result = addSeparator(body, entry)
 			updateDividers(body)
 			return result
 		end
@@ -1734,7 +1746,8 @@ function Library:CreateWindow(opts)
 
 	showNotification = function(toastTitle, message, kind)
 		if unloaded then return end
-		if Window.OnNotify then Window.OnNotify(kind) end
+		-- FIX: erro no callback do mascote não pode impedir a notificação
+		if Window.OnNotify then pcall(Window.OnNotify, kind) end
 		if not notificationsEnabled() and kind ~= "error" then return end
 
 		local accentColor = COLORS.Accent
@@ -1907,7 +1920,11 @@ function Library:CreateWindow(opts)
 		local fadeOut = TweenService:Create(canvasGroup,
 			TweenInfo.new(half, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {GroupTransparency = 1})
 		fadeOut.Completed:Once(function()
-			if onMidpoint then onMidpoint() end
+			-- FIX: se o callback der erro, o fade-in ainda acontece e isSwitching é liberado
+			if onMidpoint then
+				local ok, err = pcall(onMidpoint)
+				if not ok then warn("[NervLib] erro ao trocar de aba: " .. tostring(err)) end
+			end
 			local fadeIn = TweenService:Create(canvasGroup,
 				TweenInfo.new(half, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {GroupTransparency = 0})
 			fadeIn.Completed:Once(function()
