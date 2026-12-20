@@ -11,6 +11,8 @@
 		Sec:AddToggle({Name, Default, Callback})
 		Sec:AddSlider({Name, Min, Max, Default, Increment, Callback})
 		Sec:AddKeybind({Name, Default, Callback, Pressed})
+		Sec:AddDropdown({Name, Options = {...}, Default, Multi, Callback}) -> obj:Set/Get/Refresh(options)
+		Sec:AddInput({Name, Placeholder, Default, Numeric, OnlyEnter, Callback}) -> obj:Set/Get
 		Sec:AddLabel(text) -> obj:SetText(text)
 		Win:SetVisible(bool) / Win:Destroy()
 ]]
@@ -689,7 +691,7 @@ function Section:AddToggle(cfg)
 		BackgroundColor3 = Theme.ToggleOff,
 		BorderSizePixel = 0,
 	}, row)
-	round(track, 8)
+	round(track, 4)
 	local tstroke = stroke(track, Theme.ToggleOffStroke)
 	gradient(track, Color3.new(1, 1, 1), Color3.fromRGB(205, 205, 205), 90)
 	local knob = new("Frame", {
@@ -699,7 +701,7 @@ function Section:AddToggle(cfg)
 		BackgroundColor3 = Theme.KnobOff,
 		BorderSizePixel = 0,
 	}, track)
-	round(knob, 6)
+	round(knob, 3)
 
 	function obj:Set(v, silent)
 		self.Value = v and true or false
@@ -911,6 +913,239 @@ function Section:AddKeybind(cfg)
 			task.spawn(cfg.Pressed)
 		end
 	end)
+	return obj
+end
+
+---------------------------------------------------------------- dropdown (expande dentro do card, com animação)
+function Section:AddDropdown(cfg)
+	local multi = cfg.Multi
+	local obj = { Options = cfg.Options or {}, Value = multi and {} or cfg.Default }
+	local COLLAPSED, ITEM, MAXVISIBLE = 62, 28, 6
+	local open = false
+
+	local holder = new("Frame", {
+		Size = UDim2.new(1, 0, 0, COLLAPSED),
+		BackgroundTransparency = 1,
+		ClipsDescendants = true,
+		LayoutOrder = self:_next(),
+	}, self.Frame)
+	text(holder, { Text = cfg.Name, Size = UDim2.new(1, 0, 0, 24) })
+
+	local field = new("TextButton", {
+		Position = UDim2.fromOffset(0, 25),
+		Size = UDim2.new(1, 0, 0, 35),
+		BackgroundColor3 = Theme.Field,
+		Text = "",
+		AutoButtonColor = false,
+	}, holder)
+	round(field, 5)
+	local fstroke = stroke(field, Theme.FieldStroke)
+	local val = text(field, {
+		Text = "None",
+		TextColor3 = Theme.TextMuted,
+		Position = UDim2.fromOffset(12, 0),
+		Size = UDim2.new(1, -40, 1, 0),
+		TextTruncate = Enum.TextTruncate.AtEnd,
+	})
+	local arrow = text(field, {
+		Text = "▼",
+		TextSize = 8,
+		TextColor3 = Color3.fromRGB(150, 155, 165),
+		TextXAlignment = Enum.TextXAlignment.Center,
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -12, 0.5, 0),
+		Size = UDim2.fromOffset(10, 10),
+	})
+
+	local list = new("ScrollingFrame", {
+		Position = UDim2.fromOffset(0, 64),
+		Size = UDim2.new(1, 0, 0, 0),
+		BackgroundColor3 = Theme.Field,
+		BorderSizePixel = 0,
+		ScrollBarThickness = 2,
+		ScrollBarImageColor3 = Color3.fromRGB(60, 66, 80),
+		CanvasSize = UDim2.new(),
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+	}, holder)
+	round(list, 5)
+	stroke(list, Theme.FieldStroke)
+	new("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder }, list)
+
+	local function isSelected(o)
+		if multi then
+			return table.find(obj.Value, o) ~= nil
+		end
+		return obj.Value == o
+	end
+
+	local function updateText()
+		if multi then
+			val.Text = #obj.Value > 0 and table.concat(obj.Value, ", ") or "None"
+			val.TextColor3 = #obj.Value > 0 and Theme.TextDim or Theme.TextMuted
+		else
+			val.Text = obj.Value ~= nil and tostring(obj.Value) or "None"
+			val.TextColor3 = obj.Value ~= nil and Theme.TextDim or Theme.TextMuted
+		end
+		if cfg.Name then
+			self.Window.Flags[cfg.Flag or cfg.Name] = obj.Value
+		end
+	end
+
+	local function listHeight()
+		return math.min(#obj.Options, MAXVISIBLE) * ITEM
+	end
+
+	local function setOpen(v)
+		open = v
+		local h = listHeight()
+		tween(holder, { Size = UDim2.new(1, 0, 0, v and (COLLAPSED + h + 6) or COLLAPSED) }, 0.2)
+		tween(list, { Size = UDim2.new(1, 0, 0, v and h or 0) }, 0.2)
+		tween(arrow, { Rotation = v and 180 or 0 }, 0.2)
+		tween(fstroke, { Color = v and Theme.Accent or Theme.FieldStroke }, 0.2)
+	end
+
+	local function build()
+		for _, c in ipairs(list:GetChildren()) do
+			if c:IsA("TextButton") then
+				c:Destroy()
+			end
+		end
+		for i, o in ipairs(obj.Options) do
+			local b = new("TextButton", {
+				Size = UDim2.new(1, 0, 0, ITEM),
+				BackgroundColor3 = Color3.fromRGB(30, 34, 42),
+				BackgroundTransparency = 1,
+				Text = tostring(o),
+				Font = isSelected(o) and FontBold or FontMedium,
+				TextSize = 12,
+				TextColor3 = isSelected(o) and Theme.AccentLight or Theme.TextDim,
+				TextXAlignment = Enum.TextXAlignment.Right, -- opções alinhadas à direita
+				AutoButtonColor = false,
+				LayoutOrder = i,
+			}, list)
+			padding(b, 12, 0, 12, 0)
+			b.MouseEnter:Connect(function()
+				tween(b, { BackgroundTransparency = 0.4 }, 0.1)
+			end)
+			b.MouseLeave:Connect(function()
+				tween(b, { BackgroundTransparency = 1 }, 0.1)
+			end)
+			b.MouseButton1Click:Connect(function()
+				if multi then
+					local idx = table.find(obj.Value, o)
+					if idx then
+						table.remove(obj.Value, idx)
+					else
+						table.insert(obj.Value, o)
+					end
+					build()
+				else
+					obj.Value = o
+					build()
+					setOpen(false)
+				end
+				updateText()
+				if cfg.Callback then
+					task.spawn(cfg.Callback, obj.Value)
+				end
+			end)
+		end
+	end
+
+	function obj:Set(v)
+		self.Value = v
+		build()
+		updateText()
+		if cfg.Callback then
+			task.spawn(cfg.Callback, self.Value)
+		end
+	end
+	function obj:Get()
+		return self.Value
+	end
+	function obj:Refresh(options)
+		self.Options = options
+		if multi then
+			self.Value = {}
+		elseif not table.find(options, self.Value) then
+			self.Value = nil
+		end
+		build()
+		updateText()
+		if open then
+			setOpen(true)
+		end
+	end
+
+	field.MouseButton1Click:Connect(function()
+		setOpen(not open)
+	end)
+
+	build()
+	updateText()
+	return obj
+end
+
+---------------------------------------------------------------- input (campo de texto / número)
+function Section:AddInput(cfg)
+	local obj = { Value = cfg.Default and tostring(cfg.Default) or "" }
+	local holder = new("Frame", {
+		Size = UDim2.new(1, 0, 0, 62),
+		BackgroundTransparency = 1,
+		LayoutOrder = self:_next(),
+	}, self.Frame)
+	text(holder, { Text = cfg.Name, Size = UDim2.new(1, 0, 0, 24) })
+
+	local box = new("TextBox", {
+		Position = UDim2.fromOffset(0, 25),
+		Size = UDim2.new(1, 0, 0, 35),
+		BackgroundColor3 = Theme.Field,
+		BorderSizePixel = 0,
+		Text = obj.Value,
+		PlaceholderText = cfg.Placeholder or "",
+		PlaceholderColor3 = Color3.fromRGB(100, 106, 117),
+		Font = FontMedium,
+		TextSize = 13,
+		TextColor3 = Theme.TextDim,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		ClearTextOnFocus = false,
+	}, holder)
+	round(box, 5)
+	local bstroke = stroke(box, Theme.FieldStroke)
+	padding(box, 12, 0, 12, 0)
+
+	box.Focused:Connect(function()
+		tween(bstroke, { Color = Theme.Accent }, 0.15)
+	end)
+	if cfg.Numeric then
+		box:GetPropertyChangedSignal("Text"):Connect(function()
+			local clean = box.Text:gsub("[^%d%.%-]", "")
+			if clean ~= box.Text then
+				box.Text = clean
+			end
+		end)
+	end
+	box.FocusLost:Connect(function(enter)
+		tween(bstroke, { Color = Theme.FieldStroke }, 0.15)
+		obj.Value = box.Text
+		if cfg.Name then
+			self.Window.Flags[cfg.Flag or cfg.Name] = obj.Value
+		end
+		if (enter or not cfg.OnlyEnter) and cfg.Callback then
+			task.spawn(cfg.Callback, cfg.Numeric and tonumber(obj.Value) or obj.Value)
+		end
+	end)
+
+	function obj:Set(v)
+		box.Text = tostring(v)
+		self.Value = box.Text
+	end
+	function obj:Get()
+		return cfg.Numeric and tonumber(self.Value) or self.Value
+	end
+	if cfg.Name then
+		self.Window.Flags[cfg.Flag or cfg.Name] = obj.Value
+	end
 	return obj
 end
 
