@@ -469,6 +469,7 @@ function Lib:CreateWindow(cfg)
 		Position = UDim2.fromOffset(176, 76),
 		Size = UDim2.new(1, -186, 1, -86),
 		BackgroundTransparency = 1,
+		ClipsDescendants = true,
 	}, main)
 	self.Content = content
 
@@ -576,16 +577,22 @@ function Window:AddTab(cfg)
 		Position = UDim2.fromOffset(43, 0),
 		Size = UDim2.new(1, -75, 1, 0),
 	})
-	text(btn, { -- 3 pontinhos (sem função por enquanto)
-		Text = "⋮",
-		Font = FontBold,
-		TextSize = 18,
-		TextColor3 = Theme.TextMuted,
-		TextXAlignment = Enum.TextXAlignment.Center,
+	-- 3 pontinhos verticais (sem função por enquanto), desenhados com Frames
+	local dots = new("Frame", {
 		AnchorPoint = Vector2.new(1, 0.5),
-		Position = UDim2.new(1, -6, 0.5, 0),
-		Size = UDim2.fromOffset(18, 30),
-	})
+		Position = UDim2.new(1, -12, 0.5, 0),
+		Size = UDim2.fromOffset(3, 15),
+		BackgroundTransparency = 1,
+	}, btn)
+	for i = 0, 2 do
+		local d = new("Frame", {
+			Position = UDim2.fromOffset(0, i * 6),
+			Size = UDim2.fromOffset(3, 3),
+			BackgroundColor3 = Color3.fromRGB(190, 195, 205),
+			BorderSizePixel = 0,
+		}, dots)
+		round(d, 2)
+	end
 
 	-- barra de sub-abas
 	local subbar = new("Frame", {
@@ -601,17 +608,22 @@ function Window:AddTab(cfg)
 	padding(subbar, 9, 0, 0, 0)
 
 	-- área rolável (2 colunas)
-	local scroll = new("ScrollingFrame", {
+	local page = new("CanvasGroup", { -- permite deslizar + fade do conteúdo inteiro
 		Position = UDim2.fromOffset(0, 39),
 		Size = UDim2.new(1, 0, 1, -39),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		Visible = false,
+	}, self.Content)
+	local scroll = new("ScrollingFrame", {
+		Size = UDim2.fromScale(1, 1),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		ScrollBarThickness = 3,
 		ScrollBarImageColor3 = Color3.fromRGB(48, 54, 66),
 		CanvasSize = UDim2.new(),
 		ScrollingDirection = Enum.ScrollingDirection.Y,
-		Visible = false,
-	}, self.Content)
+	}, page)
 	local body = new("Frame", {
 		Size = UDim2.new(1, -10, 1, 0),
 		BackgroundTransparency = 1,
@@ -637,12 +649,14 @@ function Window:AddTab(cfg)
 	l2:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(updCanvas)
 
 	tab.Button, tab.Subbar, tab.Scroll, tab.Col1, tab.Col2 = btn, subbar, scroll, col1, col2
+	tab.Page = page
 
 	-- sub-abas: "All" + as informadas
 	local names = { "All" }
 	for _, n in ipairs(cfg.SubTabs or {}) do
 		table.insert(names, n)
 	end
+	tab.SubOrder = names
 	for i, n in ipairs(names) do
 		local sb = new("TextButton", {
 			Size = UDim2.new(0, 0, 1, 0),
@@ -690,42 +704,79 @@ function Window:AddTab(cfg)
 
 	tab._setActive = function(active)
 		bar.Visible = active
-		bstroke.Transparency = active and 0 or 1
-		btn.BackgroundTransparency = active and 0 or 1
-		lbl.TextColor3 = active and Theme.Text or Theme.TextDim
-		icon[icon:IsA("ImageLabel") and "ImageColor3" or "TextColor3"] = active and Theme.AccentLight
-			or Theme.TextMuted
+		tween(bstroke, { Transparency = active and 0 or 1 }, 0.2)
+		tween(btn, { BackgroundTransparency = active and 0 or 1 }, 0.2)
+		tween(lbl, { TextColor3 = active and Theme.Text or Theme.TextDim }, 0.2)
+		tween(icon, {
+			[icon:IsA("ImageLabel") and "ImageColor3" or "TextColor3"] = active and Theme.AccentLight
+				or Theme.TextMuted,
+		}, 0.2)
 		subbar.Visible = active
-		scroll.Visible = active
+		page.Visible = active
 	end
 
 	table.insert(self.Tabs, tab)
-	tab:SelectSub("All")
+	tab:SelectSub("All", true)
 	if not self.CurrentTab then
 		tab:Select()
 	end
 	return tab
 end
 
+-- desliza (dx, dy) até a posição final e faz fade-in da página
+function Tab:_slide(dx, dy)
+	local page = self.Page
+	if self._slideTween then
+		self._slideTween:Cancel()
+	end
+	page.Position = UDim2.fromOffset(dx, 39 + dy)
+	page.GroupTransparency = 1
+	self._slideTween = TweenService:Create(
+		page,
+		TweenInfo.new(0.32, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
+		{ Position = UDim2.fromOffset(0, 39), GroupTransparency = 0 }
+	)
+	self._slideTween:Play()
+end
+
 function Tab:Select()
 	local w = self.Window
+	local prev = w.CurrentTab
+	if prev == self then
+		return
+	end
 	w.CurrentTab = self
 	for _, t in ipairs(w.Tabs) do
 		t._setActive(t == self)
 	end
+	if prev then -- sidebar é vertical: o conteúdo desliza de baixo/cima conforme a direção
+		local down = (table.find(w.Tabs, self) or 1) > (table.find(w.Tabs, prev) or 1)
+		self:_slide(0, down and 26 or -26)
+	end
 end
 
-function Tab:SelectSub(name)
+function Tab:SelectSub(name, instant)
+	local prev = self.CurrentSub
+	if name == prev and not instant then
+		return
+	end
 	self.CurrentSub = name
 	for n, s in pairs(self.Subs) do
 		local active = n == name
-		s.Btn.BackgroundTransparency = active and 0 or 1
-		s.Btn.TextColor3 = active and Theme.Text or Theme.TextMuted
+		tween(s.Btn, {
+			BackgroundTransparency = active and 0 or 1,
+			TextColor3 = active and Theme.Text or Theme.TextMuted,
+		}, 0.18)
 		s.Btn.Font = active and FontBold or FontMedium
 		s.Line.Visible = active
 	end
 	for _, sec in ipairs(self.Sections) do
 		sec.Frame.Visible = (name == "All") or (sec.SubTab == name)
+	end
+	if not instant then -- sub-abas são horizontais: desliza da direita/esquerda
+		local order = self.SubOrder
+		local right = (table.find(order, name) or 1) > (table.find(order, prev) or 1)
+		self:_slide(right and 34 or -34, 0)
 	end
 end
 
