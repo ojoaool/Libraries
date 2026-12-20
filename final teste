@@ -84,6 +84,23 @@ local function gradient(parent, c0, c1, rotation)
 	}, parent)
 end
 
+-- brilho via UIShadow (Shape): acompanha o UICorner do pai. Começa invisível (Transparency 1).
+-- Retorna nil se a classe UIShadow não existir no cliente, então a lib continua funcionando sem o glow.
+local function glow(parent, color, blur, spread)
+	local ok, sh = pcall(function()
+		local s = Instance.new("UIShadow")
+		s.Color = color
+		s.BlurRadius = UDim.new(0, blur)
+		s.Spread = UDim2.fromOffset(spread or 0, spread or 0)
+		s.Offset = UDim2.new()
+		s.ShowBehindParent = true
+		s.Transparency = 1
+		s.Parent = parent
+		return s
+	end)
+	return ok and sh or nil
+end
+
 local function padding(parent, l, t, r, b)
 	return new("UIPadding", {
 		PaddingLeft = UDim.new(0, l or 0),
@@ -846,6 +863,8 @@ function Section:AddToggle(cfg)
 		BorderSizePixel = 0,
 	}, track)
 	round(knob, 3)
+	local trackGlow = glow(track, Theme.AccentLight, 9, 1) -- brilho azul em volta da trilha
+	local knobGlow = glow(knob, Color3.new(1, 1, 1), 5, 0) -- brilho branco suave no knob
 
 	function obj:Set(v, silent)
 		self.Value = v and true or false
@@ -858,6 +877,12 @@ function Section:AddToggle(cfg)
 			Size = self.Value and UDim2.fromOffset(12, 12) or UDim2.fromOffset(10, 10),
 			BackgroundColor3 = self.Value and Color3.new(1, 1, 1) or Theme.KnobOff,
 		})
+		if trackGlow then
+			tween(trackGlow, { Transparency = self.Value and 0.5 or 1 }, 0.2)
+		end
+		if knobGlow then
+			tween(knobGlow, { Transparency = self.Value and 0.65 or 1 }, 0.2)
+		end
 		if cfg.Name then
 			self.Window_Flags[cfg.Flag or cfg.Name] = self.Value
 		end
