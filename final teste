@@ -7,6 +7,9 @@
 		local Lib = loadstring(readfile("NervUI.lua"))()
 		local Win = Lib:CreateWindow({Title, Subtitle, Size, ToggleKey})
 		local Tab = Win:AddTab({Name, Icon, SubTabs = {"General","Utilities"}})
+			Icon aceita: nome ("home", "sprout"... veja Lib.IconNames), índice (number),
+			"icons7:90" / "icons3:4" (sheet:índice ou sheet:nome), "rbxassetid://ID" ou um glifo de texto.
+			Requer executor com HttpGet, writefile e getcustomasset (cache em NervUI/*.png).
 		local Sec = Tab:AddSection({Title, Column = 1|2, SubTab = "General"})
 		Sec:AddToggle({Name, Default, Callback})
 		Sec:AddSlider({Name, Min, Max, Default, Increment, Callback})
@@ -24,22 +27,22 @@ local RunService = game:GetService("RunService")
 local Stats = game:GetService("Stats")
 
 local Theme = {
-	Window = Color3.fromRGB(13, 15, 19),
-	WindowStroke = Color3.fromRGB(31, 34, 41),
-	Panel = Color3.fromRGB(15, 17, 21),
-	PanelStroke = Color3.fromRGB(30, 33, 40),
-	Card = Color3.fromRGB(17, 19, 24),
-	CardStroke = Color3.fromRGB(32, 35, 43),
-	Field = Color3.fromRGB(22, 25, 31),
-	FieldStroke = Color3.fromRGB(35, 39, 48),
+	Window = Color3.fromRGB(18, 20, 25),
+	WindowStroke = Color3.fromRGB(36, 39, 47),
+	Panel = Color3.fromRGB(20, 22, 27),
+	PanelStroke = Color3.fromRGB(35, 38, 46),
+	Card = Color3.fromRGB(22, 24, 30),
+	CardStroke = Color3.fromRGB(37, 40, 49),
+	Field = Color3.fromRGB(27, 30, 37),
+	FieldStroke = Color3.fromRGB(40, 44, 54),
 	Text = Color3.fromRGB(255, 255, 255),
 	TextDim = Color3.fromRGB(178, 182, 191),
 	TextMuted = Color3.fromRGB(139, 144, 154),
 	Accent = Color3.fromRGB(63, 125, 235),
 	AccentLight = Color3.fromRGB(96, 156, 252),
 	AccentDark = Color3.fromRGB(34, 70, 140),
-	Line = Color3.fromRGB(27, 30, 37),
-	ToggleOff = Color3.fromRGB(24, 27, 33),
+	Line = Color3.fromRGB(32, 35, 43),
+	ToggleOff = Color3.fromRGB(28, 31, 38),
 	ToggleOffStroke = Color3.fromRGB(42, 46, 55),
 	KnobOff = Color3.fromRGB(58, 63, 73),
 	SubActive = Color3.fromRGB(23, 26, 33),
@@ -114,7 +117,96 @@ local function isAsset(s)
 	return type(s) == "string" and (s:match("^rbxassetid://") or s:match("^%d+$") or s:match("^rbxasset://"))
 end
 
+---------------------------------------------------------------- ícones (spritesheets do GitHub)
+local SheetBase = "https://raw.githubusercontent.com/Heymanwhatsupitsgoatishere/autumn-assets/main/hub/"
+local Sheets = {
+	icons3 = { File = "icons3.png", Cell = 64, Cols = 8, Count = 48 }, -- nítido, só os 48 primeiros
+	icons7 = { File = "icons7.png", Cell = 32, Cols = 8, Count = 97 }, -- set completo
+}
+
+-- nome -> índice (o índice é o mesmo nas duas sheets de 0 a 47)
+local IconNames = {
+	home = 0, tractor = 1, eye = 2, globe = 3, sliders = 4, moon = 5, sun = 6, minus = 7,
+	plus = 8, close = 9, chevron_down = 10, check = 11, checkbox = 12, square = 13, trending = 14, waves = 15,
+	hook = 16, chart = 17, swords = 18, user = 19, run = 20, tools = 21, activity = 22, user_search = 23,
+	support = 24, bug = 25, gem = 26, boat = 27, store = 28, server = 29, stopwatch = 30, save = 31,
+	palette = 32, speedometer = 33, logout = 34, send = 35, compass = 36, ban = 37, bag = 38, refresh = 39,
+	download = 40, trash = 41, sync = 42, bolt = 43, power = 44, anchor = 45, keyboard = 46, search = 47,
+	monitor_pulse = 48, exit = 49, star_up = 50, demon_skull = 51, quest = 52, kraken = 53, fishing = 54, factory = 55,
+	pumpkin = 56, fist = 57, katana = 58, wanted = 59, jail = 60, chart_plus = 61, timer = 62, swords2 = 63,
+	crosshair = 64, run2 = 65, user2 = 66, dna = 67, island = 68, spiral_pin = 69, click = 70, tools2 = 71,
+	magic = 72, world_eye = 73, target_user = 74, chat_user = 75, demon = 76, skull_crown = 77, diamond = 78, chest = 79,
+	medal = 80, airdrop = 81, vending = 82, server2 = 83, compass2 = 84, server_lock = 85, gift = 86, palette2 = 87,
+	speedometer2 = 88, save2 = 89, sprout = 90, helm = 91, fruit = 92, coins = 93, bolt_circle = 94, bell = 95,
+	oni = 96,
+}
+
+local function resolveIcon(spec)
+	local sheet, key
+	if type(spec) == "number" then
+		key = spec
+	elseif type(spec) == "string" then
+		local s, k = spec:match("^(icons%d+):(.+)$")
+		if s then
+			sheet, key = s, (tonumber(k) or IconNames[k])
+		else
+			key = IconNames[spec]
+		end
+	end
+	if type(key) ~= "number" then
+		return nil
+	end
+	sheet = sheet or (key < Sheets.icons3.Count and "icons3" or "icons7")
+	if not Sheets[sheet] then
+		return nil
+	end
+	if key >= Sheets[sheet].Count then
+		sheet = "icons7"
+	end
+	if key >= Sheets[sheet].Count then
+		return nil
+	end
+	return sheet, key
+end
+
+-- baixa a sheet uma vez, salva em NervUI/<arquivo>.png e usa getcustomasset
+local function loadSheet(name)
+	local s = Sheets[name]
+	if s.Asset ~= nil then
+		return s.Asset
+	end
+	local ok, res = pcall(function()
+		local folder = "NervUI"
+		if makefolder and isfolder and not isfolder(folder) then
+			makefolder(folder)
+		end
+		local path = folder .. "/" .. s.File
+		if not isfile(path) then
+			writefile(path, game:HttpGet(SheetBase .. s.File))
+		end
+		return (getcustomasset or getsynasset)(path)
+	end)
+	s.Asset = (ok and res) or false
+	return s.Asset
+end
+
 local function makeIcon(parent, icon, size, color)
+	local sheet, idx = resolveIcon(icon)
+	if sheet then
+		local asset = loadSheet(sheet)
+		if asset then
+			local s = Sheets[sheet]
+			return new("ImageLabel", {
+				BackgroundTransparency = 1,
+				Image = asset,
+				ImageColor3 = color,
+				ImageRectSize = Vector2.new(s.Cell, s.Cell),
+				ImageRectOffset = Vector2.new((idx % s.Cols) * s.Cell, (idx // s.Cols) * s.Cell),
+				Size = UDim2.fromOffset(size, size),
+			}, parent)
+		end
+		icon = "•" -- sem getcustomasset/HttpGet: cai no glifo
+	end
 	if isAsset(icon) then
 		local id = icon:match("^%d+$") and ("rbxassetid://" .. icon) or icon
 		return new("ImageLabel", {
@@ -125,7 +217,7 @@ local function makeIcon(parent, icon, size, color)
 		}, parent)
 	end
 	return text(parent, {
-		Text = icon or "•",
+		Text = tostring(icon or "•"),
 		TextSize = size,
 		Font = FontBold,
 		TextColor3 = color,
@@ -152,6 +244,7 @@ end
 
 ---------------------------------------------------------------- classes
 local Lib = {}
+Lib.IconNames = IconNames
 local Window = {}
 Window.__index = Window
 local Tab = {}
@@ -472,7 +565,7 @@ function Window:AddTab(cfg)
 	}, btn)
 	round(bar, 2)
 
-	local icon = makeIcon(btn, cfg.Icon, 20, Theme.TextMuted)
+	local icon = makeIcon(btn, cfg.Icon, 22, Theme.TextMuted)
 	icon.AnchorPoint = Vector2.new(0, 0.5)
 	icon.Position = UDim2.new(0, 13, 0.5, 0)
 	local lbl = text(btn, {
@@ -759,7 +852,7 @@ function Section:AddSlider(cfg)
 	local track = new("Frame", {
 		Position = UDim2.fromOffset(0, 26),
 		Size = UDim2.new(1, 0, 0, 6),
-		BackgroundColor3 = Color3.fromRGB(24, 27, 33),
+		BackgroundColor3 = Color3.fromRGB(28, 31, 38),
 		BorderSizePixel = 0,
 	}, holder)
 	round(track, 3)
