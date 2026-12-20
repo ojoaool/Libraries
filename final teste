@@ -14,6 +14,9 @@
 		Sec:AddToggle({Name, Default, Callback})
 		Sec:AddSlider({Name, Min, Max, Default, Increment, Callback})
 		Sec:AddKeybind({Name, Default, Callback, Pressed})
+		Menu dos 3 pontinhos (⋮) de cada aba: "Reset tab" (volta tudo ao padrão), "Collapse/Expand cards"
+			e itens extras via AddTab({ Menu = { { Name = "...", Callback = function() end } } }).
+			Também: Tab:Reset(), Tab:SetCollapsed(bool), Section:SetCollapsed(bool).
 		Sec:AddDropdown({Name, Options = {...}, Default, Multi, Callback}) -> obj:Set/Get/Refresh(options)
 		Sec:AddInput({Name, Placeholder, Default, Numeric, OnlyEnter, Callback}) -> obj:Set/Get
 		Sec:AddLabel(text) -> obj:SetText(text)
@@ -99,6 +102,11 @@ local function glow(parent, color, blur, spread)
 		return s
 	end)
 	return ok and sh or nil
+end
+
+local function inside(gui, pos)
+	local p, s = gui.AbsolutePosition, gui.AbsoluteSize
+	return pos.X >= p.X and pos.X <= p.X + s.X and pos.Y >= p.Y and pos.Y <= p.Y + s.Y
 end
 
 local function padding(parent, l, t, r, b)
@@ -528,6 +536,22 @@ function Lib:CreateWindow(cfg)
 		end
 	end)
 
+	-- fecha o menu dos 3 pontinhos ao clicar fora dele (clicar no próprio botão alterna)
+	self:_bind(UserInputService.InputBegan, function(input)
+		local m = self._menu
+		if not m then
+			return
+		end
+		if
+			input.UserInputType == Enum.UserInputType.MouseButton1
+			or input.UserInputType == Enum.UserInputType.Touch
+		then
+			if not inside(m.Frame, input.Position) and not inside(m.Anchor, input.Position) then
+				self:_closeMenu()
+			end
+		end
+	end)
+
 	-- tecla para mostrar/ocultar
 	local toggleKey = cfg.ToggleKey or Enum.KeyCode.RightShift
 	self:_bind(UserInputService.InputBegan, function(input, gp)
@@ -540,7 +564,102 @@ function Lib:CreateWindow(cfg)
 end
 
 function Window:SetVisible(v)
+	if not v then
+		self:_closeMenu()
+	end
 	self.Main.Visible = v
+end
+
+---------------------------------------------------------------- menu dos 3 pontinhos (por aba)
+function Window:_closeMenu()
+	local m = self._menu
+	if not m then
+		return
+	end
+	self._menu = nil
+	local f = m.Frame
+	tween(f, { GroupTransparency = 1 }, 0.12)
+	task.delay(0.14, function()
+		f:Destroy()
+	end)
+end
+
+function Window:_openMenu(tab, anchor)
+	if self._menu then
+		local same = self._menu.Owner == tab
+		self:_closeMenu()
+		if same then
+			return
+		end
+	end
+
+	local items = {
+		{
+			Name = "Reset tab",
+			Callback = function()
+				tab:Reset()
+			end,
+		},
+		{
+			Name = tab._collapsed and "Expand cards" or "Collapse cards",
+			Callback = function()
+				tab:SetCollapsed(not tab._collapsed)
+			end,
+		},
+	}
+	for _, it in ipairs(tab.MenuItems or {}) do -- itens extras: AddTab({ Menu = {{Name=, Callback=}} })
+		table.insert(items, it)
+	end
+
+	local H = #items * 28 + 8
+	local frame = new("CanvasGroup", {
+		Size = UDim2.fromOffset(150, H),
+		BackgroundColor3 = Theme.Card,
+		BorderSizePixel = 0,
+		GroupTransparency = 1,
+		ZIndex = 50,
+	}, self.Main)
+	round(frame, 6)
+	stroke(frame, Theme.FieldStroke)
+	padding(frame, 4, 4, 4, 4)
+	new("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder }, frame)
+
+	local rel = anchor.AbsolutePosition - self.Main.AbsolutePosition
+	local x = rel.X + anchor.AbsoluteSize.X + 6
+	local y = math.clamp(rel.Y, 76, math.max(76, self.Main.AbsoluteSize.Y - H - 10))
+	frame.Position = UDim2.fromOffset(x + 10, y)
+	tween(frame, { GroupTransparency = 0, Position = UDim2.fromOffset(x, y) }, 0.18)
+
+	for i, it in ipairs(items) do
+		local b = new("TextButton", {
+			Size = UDim2.new(1, 0, 0, 28),
+			BackgroundColor3 = Color3.fromRGB(38, 43, 54),
+			BackgroundTransparency = 1,
+			Text = it.Name,
+			Font = FontMedium,
+			TextSize = 12,
+			TextColor3 = Theme.TextDim,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			AutoButtonColor = false,
+			LayoutOrder = i,
+		}, frame)
+		round(b, 4)
+		padding(b, 10, 0, 10, 0)
+		b.MouseEnter:Connect(function()
+			tween(b, { BackgroundTransparency = 0.3, TextColor3 = Theme.Text }, 0.1)
+		end)
+		b.MouseLeave:Connect(function()
+			tween(b, { BackgroundTransparency = 1, TextColor3 = Theme.TextDim }, 0.1)
+		end)
+		b.MouseButton1Click:Connect(function()
+			self:_closeMenu()
+			if it.Callback then
+				task.spawn(it.Callback)
+			end
+		end)
+	end
+
+	self._menu = { Frame = frame, Owner = tab, Anchor = anchor }
 end
 
 function Window:Destroy()
@@ -594,22 +713,44 @@ function Window:AddTab(cfg)
 		Position = UDim2.fromOffset(43, 0),
 		Size = UDim2.new(1, -75, 1, 0),
 	})
-	-- 3 pontinhos verticais (sem função por enquanto), desenhados com Frames
-	local dots = new("Frame", {
+	-- 3 pontinhos verticais (desenhados com Frames) = botão que abre o menu da aba
+	local menuBtn = new("TextButton", {
 		AnchorPoint = Vector2.new(1, 0.5),
-		Position = UDim2.new(1, -12, 0.5, 0),
-		Size = UDim2.fromOffset(3, 15),
+		Position = UDim2.new(1, -4, 0.5, 0),
+		Size = UDim2.fromOffset(22, 30),
+		BackgroundColor3 = Color3.fromRGB(38, 43, 54),
 		BackgroundTransparency = 1,
+		Text = "",
+		AutoButtonColor = false,
 	}, btn)
+	round(menuBtn, 5)
+	local dotFrames = {}
 	for i = 0, 2 do
 		local d = new("Frame", {
-			Position = UDim2.fromOffset(0, i * 6),
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.new(0.5, 0, 0.5, (i - 1) * 6),
 			Size = UDim2.fromOffset(3, 3),
 			BackgroundColor3 = Color3.fromRGB(190, 195, 205),
 			BorderSizePixel = 0,
-		}, dots)
+		}, menuBtn)
 		round(d, 2)
+		table.insert(dotFrames, d)
 	end
+	menuBtn.MouseEnter:Connect(function()
+		tween(menuBtn, { BackgroundTransparency = 0.3 }, 0.12)
+		for _, d in ipairs(dotFrames) do
+			tween(d, { BackgroundColor3 = Color3.new(1, 1, 1) }, 0.12)
+		end
+	end)
+	menuBtn.MouseLeave:Connect(function()
+		tween(menuBtn, { BackgroundTransparency = 1 }, 0.12)
+		for _, d in ipairs(dotFrames) do
+			tween(d, { BackgroundColor3 = Color3.fromRGB(190, 195, 205) }, 0.12)
+		end
+	end)
+	menuBtn.MouseButton1Click:Connect(function()
+		self:_openMenu(tab, menuBtn)
+	end)
 
 	-- barra de sub-abas
 	local subbar = new("Frame", {
@@ -667,6 +808,7 @@ function Window:AddTab(cfg)
 
 	tab.Button, tab.Subbar, tab.Scroll, tab.Col1, tab.Col2 = btn, subbar, scroll, col1, col2
 	tab.Page = page
+	tab.MenuItems = cfg.Menu
 
 	-- sub-abas: "All" + as informadas
 	local names = { "All" }
@@ -756,12 +898,28 @@ function Tab:_slide(dx, dy)
 	self._slideTween:Play()
 end
 
+-- volta todos os componentes da aba para o valor padrão (dispara os callbacks)
+function Tab:Reset()
+	for _, sec in ipairs(self.Sections) do
+		sec:Reset()
+	end
+end
+
+-- recolhe/expande todos os cards da aba (fica só o título)
+function Tab:SetCollapsed(v)
+	self._collapsed = v
+	for _, sec in ipairs(self.Sections) do
+		sec:SetCollapsed(v)
+	end
+end
+
 function Tab:Select()
 	local w = self.Window
 	local prev = w.CurrentTab
 	if prev == self then
 		return
 	end
+	w:_closeMenu()
 	w.CurrentTab = self
 	for _, t in ipairs(w.Tabs) do
 		t._setActive(t == self)
@@ -822,7 +980,14 @@ function Tab:AddSection(cfg)
 		LayoutOrder = 0,
 	})
 
-	local sec = setmetatable({ Frame = frame, Tab = self, Window = self.Window, SubTab = cfg.SubTab, _n = 0 }, Section)
+	local sec = setmetatable({
+		Frame = frame,
+		Tab = self,
+		Window = self.Window,
+		SubTab = cfg.SubTab,
+		_n = 0,
+		Items = {},
+	}, Section)
 	table.insert(self.Sections, sec)
 	frame.Visible = (self.CurrentSub == "All") or (cfg.SubTab == self.CurrentSub)
 	return sec
@@ -831,6 +996,31 @@ end
 function Section:_next()
 	self._n += 1
 	return self._n
+end
+
+-- registra um componente com seu valor padrão (usado pelo "Reset tab")
+function Section:_reg(obj, default)
+	table.insert(self.Items, { Obj = obj, Default = default })
+end
+
+function Section:Reset()
+	for _, it in ipairs(self.Items) do
+		local d = it.Default
+		if type(d) == "table" then
+			d = table.move(d, 1, #d, 1, {})
+		end
+		it.Obj:Set(d)
+	end
+end
+
+-- esconde tudo menos o título do card
+function Section:SetCollapsed(v)
+	self.Collapsed = v
+	for _, c in ipairs(self.Frame:GetChildren()) do
+		if c:IsA("GuiObject") and c.LayoutOrder > 0 then
+			c.Visible = not v
+		end
+	end
 end
 
 ---------------------------------------------------------------- toggle
@@ -899,6 +1089,7 @@ function Section:AddToggle(cfg)
 		obj:Set(not obj.Value)
 	end)
 	obj:Set(cfg.Default or false, not cfg.Default)
+	self:_reg(obj, cfg.Default or false)
 	return obj
 end
 
@@ -1012,6 +1203,7 @@ function Section:AddSlider(cfg)
 	obj.Value = math.clamp(obj.Value, min, max)
 	render()
 	obj.Flags[cfg.Flag or cfg.Name] = obj.Value
+	self:_reg(obj, obj.Value)
 	return obj
 end
 
@@ -1082,6 +1274,7 @@ function Section:AddKeybind(cfg)
 			task.spawn(cfg.Pressed)
 		end
 	end)
+	self:_reg(obj, cfg.Default)
 	return obj
 end
 
@@ -1188,7 +1381,7 @@ function Section:AddDropdown(cfg)
 				Font = isSelected(o) and FontBold or FontMedium,
 				TextSize = 12,
 				TextColor3 = isSelected(o) and Theme.AccentLight or Theme.TextDim,
-				TextXAlignment = Enum.TextXAlignment.Right, -- opções alinhadas à direita
+				TextXAlignment = Enum.TextXAlignment.Left, -- opções alinhadas à esquerda
 				AutoButtonColor = false,
 				LayoutOrder = i,
 			}, list)
@@ -1252,6 +1445,7 @@ function Section:AddDropdown(cfg)
 
 	build()
 	updateText()
+	self:_reg(obj, multi and {} or cfg.Default)
 	return obj
 end
 
@@ -1315,6 +1509,7 @@ function Section:AddInput(cfg)
 	if cfg.Name then
 		self.Window.Flags[cfg.Flag or cfg.Name] = obj.Value
 	end
+	self:_reg(obj, cfg.Default and tostring(cfg.Default) or "")
 	return obj
 end
 
