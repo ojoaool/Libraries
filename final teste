@@ -20,6 +20,9 @@
 		Sec:AddDropdown({Name, Options = {...}, Default, Multi, Callback}) -> obj:Set/Get/Refresh(options)
 		Sec:AddInput({Name, Placeholder, Default, Numeric, OnlyEnter, Callback}) -> obj:Set/Get
 		Sec:AddLabel(text) -> obj:SetText(text)
+		Win:Notify({Title, Content, Duration, Emoji, Type}) -> obj:Dismiss()
+			Emoji aceita nome do GitHub ("rocket", ":fire:"), caractere (🚀) ou URL de PNG.
+			Entra no canto superior esquerdo, deslizando da esquerda para a direita.
 		Win:SetVisible(bool) / Win:Destroy()
 ]]
 
@@ -28,6 +31,7 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
 local Stats = game:GetService("Stats")
+local HttpService = game:GetService("HttpService")
 
 local Theme = {
 	Window = Color3.fromRGB(18, 20, 25),
@@ -49,6 +53,10 @@ local Theme = {
 	ToggleOffStroke = Color3.fromRGB(42, 46, 55),
 	KnobOff = Color3.fromRGB(58, 63, 73),
 	SubActive = Color3.fromRGB(23, 26, 33),
+	SubTop = Color3.fromRGB(23, 27, 34), -- topo do fundo da sub-aba ativa
+	SubBottom = Color3.fromRGB(12, 27, 52), -- base azul-marinho
+	SubLine = Color3.fromRGB(46, 82, 140), -- linha inferior
+	SubText = Color3.fromRGB(110, 135, 172), -- texto da sub-aba ativa
 	SideActive = Color3.fromRGB(20, 24, 33),
 	SideActiveStroke = Color3.fromRGB(36, 42, 56),
 }
@@ -268,6 +276,112 @@ local function guiParent()
 end
 
 ---------------------------------------------------------------- classes
+---------------------------------------------------------------- emojis do GitHub (notificações)
+local EmojiBase = "https://github.githubassets.com/images/icons/emoji/unicode/"
+-- nomes comuns já mapeados (funcionam mesmo se a API do GitHub estiver com rate limit)
+local EmojiCodes = {
+	fire = "1f525", rocket = "1f680", warning = "26a0", white_check_mark = "2705", x = "274c",
+	bell = "1f514", zap = "26a1", sparkles = "2728", tada = "1f389", information_source = "2139",
+	gear = "2699", lock = "1f512", unlock = "1f513", heart = "2764", star = "2b50", bulb = "1f4a1",
+	skull = "1f480", crown = "1f451", crossed_swords = "2694", moneybag = "1f4b0", eyes = "1f440",
+	hourglass = "231b", no_entry = "26d4", mag = "1f50d", shield = "1f6e1", trophy = "1f3c6",
+	package = "1f4e6", bug = "1f41b", wrench = "1f527", alarm_clock = "23f0", loudspeaker = "1f4e2",
+	rotating_light = "1f6a8", gem = "1f48e", dart = "1f3af", hammer = "1f528", key = "1f511",
+	link = "1f517", wave = "1f44b", ["+1"] = "1f44d", ["-1"] = "1f44e", ok_hand = "1f44c",
+	muscle = "1f4aa", ghost = "1f47b", robot = "1f916", dizzy = "1f4ab", boom = "1f4a5",
+}
+
+local emojiCache = {}
+local emojiList
+
+local function ensureFolder()
+	if makefolder and isfolder and not isfolder("NervUI") then
+		makefolder("NervUI")
+	end
+end
+
+-- caractere(s) unicode -> "26a0" / "1f468-200d-1f4bb" (nome do arquivo no GitHub, sem o FE0F)
+local function emojiHex(s)
+	local parts = {}
+	local ok = pcall(function()
+		for _, cp in utf8.codes(s) do
+			if cp ~= 0xFE0F then
+				table.insert(parts, string.format("%x", cp))
+			end
+		end
+	end)
+	return (ok and #parts > 0) and table.concat(parts, "-") or nil
+end
+
+-- lista completa de nomes: https://api.github.com/emojis (cache em NervUI/emojis.json)
+local function loadEmojiList()
+	if emojiList ~= nil then
+		return emojiList or nil
+	end
+	local ok, res = pcall(function()
+		ensureFolder()
+		local path = "NervUI/emojis.json"
+		local raw
+		if isfile(path) then
+			raw = readfile(path)
+		else
+			raw = game:HttpGet("https://api.github.com/emojis")
+		end
+		local data = HttpService:JSONDecode(raw)
+		if type(data) ~= "table" or data.message then -- rate limit / erro: não guarda
+			error("emojis indisponíveis")
+		end
+		if not isfile(path) then
+			writefile(path, raw)
+		end
+		return data
+	end)
+	emojiList = ok and res or false
+	return emojiList or nil
+end
+
+local function emojiUrl(spec)
+	if type(spec) ~= "string" or spec == "" then
+		return nil
+	end
+	if spec:match("^https?://") then
+		return spec
+	end
+	local name = spec:match("^:(.+):$") or spec
+	if EmojiCodes[name] then
+		return EmojiBase .. EmojiCodes[name] .. ".png?v8"
+	end
+	if not name:match("^[%w_+%-]+$") then -- caractere unicode de verdade (🔥, ⚠️ ...)
+		local hex = emojiHex(spec)
+		return hex and (EmojiBase .. hex .. ".png?v8") or nil
+	end
+	local list = loadEmojiList()
+	return list and list[name] or nil
+end
+
+-- baixa o PNG do emoji uma vez, guarda em NervUI/emoji_<arquivo>.png e devolve o asset
+local function emojiAsset(spec)
+	local url = emojiUrl(spec)
+	if not url then
+		return nil
+	end
+	if emojiCache[url] ~= nil then
+		return emojiCache[url] or nil
+	end
+	local ok, res = pcall(function()
+		ensureFolder()
+		local clean = url:gsub("%?.*$", "")
+		local file = clean:match("([^/]+)$") or "emoji.png"
+		local path = "NervUI/emoji_" .. file
+		if not isfile(path) then
+			writefile(path, game:HttpGet(url))
+		end
+		return (getcustomasset or getsynasset)(path)
+	end)
+	emojiCache[url] = (ok and res) or false
+	return emojiCache[url] or nil
+end
+
 local Lib = {}
 Lib.IconNames = IconNames
 local Window = {}
@@ -662,6 +776,154 @@ function Window:_openMenu(tab, anchor)
 	self._menu = { Frame = frame, Owner = tab, Anchor = anchor }
 end
 
+---------------------------------------------------------------- notificações (canto superior esquerdo)
+local NotifyColors = {
+	info = Color3.fromRGB(63, 125, 235),
+	success = Color3.fromRGB(64, 180, 110),
+	warning = Color3.fromRGB(230, 170, 60),
+	error = Color3.fromRGB(220, 80, 80),
+}
+local NotifyEmoji = {
+	info = "information_source",
+	success = "white_check_mark",
+	warning = "warning",
+	error = "x",
+}
+
+--[[
+	Win:Notify({
+		Title = "NERV", Content = "texto", Duration = 4,
+		Emoji = "rocket" | ":rocket:" | "🚀" | "https://...png",   -- emoji do GitHub
+		Type = "info" | "success" | "warning" | "error",           -- cor da barra de tempo
+	})
+]]
+function Window:Notify(cfg)
+	cfg = cfg or {}
+	local W, H = 290, 64
+	local dur = cfg.Duration or 4
+	local kind = NotifyColors[cfg.Type] and cfg.Type or "info"
+	local OFF = -(W + 30) -- posição fora da tela, à esquerda
+
+	if not self._notifs then
+		self._notifs = new("Frame", {
+			Name = "Notifications",
+			Position = UDim2.fromOffset(16, 16),
+			Size = UDim2.new(0, W + 8, 1, -32),
+			BackgroundTransparency = 1,
+			ZIndex = 100,
+		}, self.Gui)
+		new("UIListLayout", {
+			Padding = UDim.new(0, 8),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+		}, self._notifs)
+		self._notifN = 0
+	end
+	self._notifN += 1
+
+	-- holder ocupa o espaço na lista; o card desliza dentro dele
+	local holder = new("Frame", {
+		Size = UDim2.fromOffset(W, H),
+		BackgroundTransparency = 1,
+		LayoutOrder = self._notifN,
+	}, self._notifs)
+	local card = new("TextButton", {
+		Position = UDim2.fromOffset(OFF, 0),
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Theme.Card,
+		BorderSizePixel = 0,
+		Text = "",
+		AutoButtonColor = false,
+		ClipsDescendants = true,
+	}, holder)
+	round(card, 6)
+	stroke(card, Theme.FieldStroke)
+
+	local img = new("ImageLabel", {
+		Position = UDim2.fromOffset(14, 17),
+		Size = UDim2.fromOffset(30, 30),
+		BackgroundTransparency = 1,
+		ImageTransparency = 1,
+	}, card)
+	task.spawn(function()
+		local asset = emojiAsset(cfg.Emoji or NotifyEmoji[kind])
+		if asset and img.Parent then
+			img.Image = asset
+			tween(img, { ImageTransparency = 0 }, 0.25)
+		end
+	end)
+
+	text(card, {
+		Text = cfg.Title or "Notification",
+		Font = FontBold,
+		TextSize = 13,
+		TextColor3 = Theme.Text,
+		Position = UDim2.fromOffset(58, 10),
+		Size = UDim2.new(1, -70, 0, 16),
+		TextTruncate = Enum.TextTruncate.AtEnd,
+	})
+	text(card, {
+		Text = cfg.Content or "",
+		TextSize = 11,
+		TextColor3 = Theme.TextMuted,
+		TextWrapped = true,
+		TextYAlignment = Enum.TextYAlignment.Top,
+		Position = UDim2.fromOffset(58, 28),
+		Size = UDim2.new(1, -70, 0, 30),
+	})
+
+	-- barra de tempo
+	local bar = new("Frame", {
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.fromScale(0, 1),
+		Size = UDim2.new(1, 0, 0, 2),
+		BackgroundColor3 = NotifyColors[kind],
+		BorderSizePixel = 0,
+	}, card)
+
+	local obj = {}
+	local done = false
+	function obj:Dismiss()
+		if done then
+			return
+		end
+		done = true
+		local out = TweenService:Create(
+			card,
+			TweenInfo.new(0.35, Enum.EasingStyle.Quint, Enum.EasingDirection.In),
+			{ Position = UDim2.fromOffset(OFF, 0) }
+		)
+		out.Completed:Connect(function()
+			local collapse = TweenService:Create(
+				holder,
+				TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+				{ Size = UDim2.fromOffset(W, 0) }
+			)
+			collapse.Completed:Connect(function()
+				holder:Destroy()
+			end)
+			collapse:Play()
+		end)
+		out:Play()
+	end
+
+	card.MouseButton1Click:Connect(function()
+		obj:Dismiss()
+	end)
+
+	-- entrada: da esquerda para a direita
+	TweenService:Create(
+		card,
+		TweenInfo.new(0.5, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
+		{ Position = UDim2.fromOffset(0, 0) }
+	):Play()
+	TweenService:Create(bar, TweenInfo.new(dur, Enum.EasingStyle.Linear), { Size = UDim2.new(0, 0, 0, 2) }):Play()
+	task.delay(dur + 0.4, function()
+		obj:Dismiss()
+	end)
+
+	return obj
+end
+
 function Window:Destroy()
 	for _, c in ipairs(self._conns) do
 		c:Disconnect()
@@ -820,7 +1082,7 @@ function Window:AddTab(cfg)
 		local sb = new("TextButton", {
 			Size = UDim2.new(0, 0, 1, 0),
 			AutomaticSize = Enum.AutomaticSize.X,
-			BackgroundColor3 = Theme.SubActive,
+			BackgroundColor3 = Color3.new(1, 1, 1), -- a cor vem do gradiente abaixo
 			BackgroundTransparency = 1,
 			Text = n,
 			Font = FontMedium,
@@ -831,14 +1093,21 @@ function Window:AddTab(cfg)
 		}, subbar)
 		round(sb, 5)
 		padding(sb, 10, 0, 10, 0)
+		-- fundo da sub-aba ativa: cinza escuro em cima -> azul-marinho embaixo (cores medidas da referência)
+		gradient(sb, Theme.SubTop, Theme.SubBottom, 90)
 		local line = new("Frame", {
 			AnchorPoint = Vector2.new(0, 1),
-			Position = UDim2.fromScale(0, 1),
+			Position = UDim2.new(0, 0, 1, -2),
 			Size = UDim2.new(1, 0, 0, 2),
-			BackgroundColor3 = Theme.Accent,
+			BackgroundColor3 = Theme.SubLine,
 			BorderSizePixel = 0,
 			Visible = false,
 		}, sb)
+		round(line, 1)
+		local lineGlow = glow(line, Theme.SubLine, 7, 0)
+		if lineGlow then
+			lineGlow.Transparency = 0.7
+		end
 		-- a linha respeita o padding: encolhe 10px de cada lado
 		line.Size = UDim2.new(1, 0, 0, 2)
 		tab.Subs[n] = { Btn = sb, Line = line }
@@ -940,7 +1209,7 @@ function Tab:SelectSub(name, instant)
 		local active = n == name
 		tween(s.Btn, {
 			BackgroundTransparency = active and 0 or 1,
-			TextColor3 = active and Theme.Text or Theme.TextMuted,
+			TextColor3 = active and Theme.SubText or Theme.TextMuted,
 		}, 0.18)
 		s.Btn.Font = active and FontBold or FontMedium
 		s.Line.Visible = active
