@@ -56,7 +56,6 @@ local Theme = {
 	SubTop = Color3.fromRGB(23, 27, 34), -- topo do fundo da sub-aba ativa
 	SubBottom = Color3.fromRGB(12, 27, 52), -- base azul-marinho
 	SubLine = Color3.fromRGB(46, 82, 140), -- linha inferior
-	SubText = Color3.fromRGB(110, 135, 172), -- texto da sub-aba ativa
 	SideActive = Color3.fromRGB(20, 24, 33),
 	SideActiveStroke = Color3.fromRGB(36, 42, 56),
 }
@@ -1079,38 +1078,52 @@ function Window:AddTab(cfg)
 	end
 	tab.SubOrder = names
 	for i, n in ipairs(names) do
+		-- botão transparente que só captura o clique; o fundo e o texto são filhos separados
+		-- (UIGradient num TextButton tingiria o texto, por isso o fundo fica num Frame próprio)
 		local sb = new("TextButton", {
 			Size = UDim2.new(0, 0, 1, 0),
 			AutomaticSize = Enum.AutomaticSize.X,
-			BackgroundColor3 = Color3.new(1, 1, 1), -- a cor vem do gradiente abaixo
 			BackgroundTransparency = 1,
+			Text = "",
+			AutoButtonColor = false,
+			LayoutOrder = i,
+		}, subbar)
+		-- fundo da sub-aba ativa: cinza escuro em cima -> azul-marinho embaixo (cores medidas da referência)
+		local bg = new("Frame", {
+			Size = UDim2.fromScale(1, 1),
+			BackgroundColor3 = Color3.new(1, 1, 1),
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			ZIndex = 1,
+		}, sb)
+		round(bg, 5)
+		gradient(bg, Theme.SubTop, Theme.SubBottom, 90)
+		local label = text(sb, {
 			Text = n,
 			Font = FontMedium,
 			TextSize = 12,
 			TextColor3 = Theme.TextMuted,
-			AutoButtonColor = false,
-			LayoutOrder = i,
-		}, subbar)
-		round(sb, 5)
-		padding(sb, 10, 0, 10, 0)
-		-- fundo da sub-aba ativa: cinza escuro em cima -> azul-marinho embaixo (cores medidas da referência)
-		gradient(sb, Theme.SubTop, Theme.SubBottom, 90)
+			TextXAlignment = Enum.TextXAlignment.Center,
+			Size = UDim2.new(0, 0, 1, 0),
+			AutomaticSize = Enum.AutomaticSize.X,
+			ZIndex = 2,
+		})
+		padding(label, 10, 0, 10, 0)
 		local line = new("Frame", {
 			AnchorPoint = Vector2.new(0, 1),
-			Position = UDim2.new(0, 0, 1, -2),
-			Size = UDim2.new(1, 0, 0, 2),
+			Position = UDim2.new(0, 10, 1, -2),
+			Size = UDim2.new(1, -20, 0, 2),
 			BackgroundColor3 = Theme.SubLine,
 			BorderSizePixel = 0,
 			Visible = false,
+			ZIndex = 3,
 		}, sb)
 		round(line, 1)
 		local lineGlow = glow(line, Theme.SubLine, 7, 0)
 		if lineGlow then
 			lineGlow.Transparency = 0.7
 		end
-		-- a linha respeita o padding: encolhe 10px de cada lado
-		line.Size = UDim2.new(1, 0, 0, 2)
-		tab.Subs[n] = { Btn = sb, Line = line }
+		tab.Subs[n] = { Btn = sb, Bg = bg, Label = label, Line = line }
 		sb.MouseButton1Click:Connect(function()
 			tab:SelectSub(n)
 		end)
@@ -1207,11 +1220,9 @@ function Tab:SelectSub(name, instant)
 	self.CurrentSub = name
 	for n, s in pairs(self.Subs) do
 		local active = n == name
-		tween(s.Btn, {
-			BackgroundTransparency = active and 0 or 1,
-			TextColor3 = active and Theme.SubText or Theme.TextMuted,
-		}, 0.18)
-		s.Btn.Font = active and FontBold or FontMedium
+		tween(s.Bg, { BackgroundTransparency = active and 0 or 1 }, 0.18)
+		tween(s.Label, { TextColor3 = active and Theme.Text or Theme.TextMuted }, 0.18)
+		s.Label.Font = active and FontBold or FontMedium
 		s.Line.Visible = active
 	end
 	for _, sec in ipairs(self.Sections) do
