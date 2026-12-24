@@ -1795,7 +1795,7 @@ end
 return e
 end
 a["Core/ImageResolver"]=function()
-local FS, Log = d("Core/FileSystem"), d("Core/Logger")
+local Log = d("Core/Logger")
 local R = { BaseUrl = nil, Folder = "sea/images" }
 local cache = {}
 local function getAsset()
@@ -1803,6 +1803,9 @@ local function getAsset()
 end
 local function isUrl(v)
 	return type(v) == "string" and string.match(v, "^https?://") ~= nil
+end
+local function isRobloxUrl(v)
+	return string.match(string.lower(v), "^https?://[%w%.]*roblox%.com/") ~= nil
 end
 local function isRelativeImage(v)
 	if type(v) ~= "string" or string.match(v, "^rbx") or string.match(v, "^https?://") then
@@ -1817,6 +1820,11 @@ function R.SetBaseUrl(url)
 	end
 	R.BaseUrl = url
 end
+local function fail(url, ...)
+	Log.Warn("[ImageResolver]", ...)
+	cache[url] = ""
+	return ""
+end
 function R.Resolve(v)
 	if type(v) ~= "string" then
 		return v
@@ -1825,40 +1833,35 @@ function R.Resolve(v)
 	if R.BaseUrl and isRelativeImage(v) then
 		url = R.BaseUrl .. v
 	end
-	if not isUrl(url) then
+	if not isUrl(url) or isRobloxUrl(url) then
 		return v
 	end
 	if cache[url] then
 		return cache[url]
 	end
 	local asset = getAsset()
-	if not asset or not FS.IsAvailable() or FS.IsVirtual() then
-		Log.Warn("[ImageResolver] executor sem getcustomasset/writefile; ignorando", url)
-		cache[url] = ""
-		return ""
+	if not asset or not writefile or not isfile or not makefolder then
+		return fail(url, "executor sem getcustomasset/writefile/isfile/makefolder:", url)
 	end
 	local ext = string.match(string.lower(url), "%.(%w+)$") or "png"
 	local name = string.gsub(url, "^https?://", "")
 	name = string.gsub(name, "[^%w]", "_")
 	local path = R.Folder .. "/" .. string.sub(name, -80) .. "." .. ext
-	if not FS.IsFile(path) then
+	if not isfile(path) then
 		local ok, body = pcall(game.HttpGet, game, url, true)
 		if not ok or type(body) ~= "string" or #body == 0 or string.sub(body, 1, 1) == "<" then
-			Log.Warn("[ImageResolver] falha ao baixar", url)
-			cache[url] = ""
-			return ""
+			return fail(url, "falha ao baixar:", url, ok and "" or tostring(body))
 		end
-		if not FS.EnsurePath(R.Folder) or not FS.WriteFile(path, body) then
-			Log.Warn("[ImageResolver] falha ao salvar", path)
-			cache[url] = ""
-			return ""
+		pcall(makefolder, "sea")
+		pcall(makefolder, R.Folder)
+		local okw, errw = pcall(writefile, path, body)
+		if not okw then
+			return fail(url, "falha ao salvar:", path, tostring(errw))
 		end
 	end
 	local ok, id = pcall(asset, path)
-	if not ok or type(id) ~= "string" then
-		Log.Warn("[ImageResolver] getcustomasset falhou", path)
-		cache[url] = ""
-		return ""
+	if not ok or type(id) ~= "string" or id == "" then
+		return fail(url, "getcustomasset falhou:", path, "| erro:", tostring(id))
 	end
 	cache[url] = id
 	return id
