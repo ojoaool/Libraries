@@ -1847,19 +1847,50 @@ function R.Resolve(v)
 	local name = string.gsub(url, "^https?://", "")
 	name = string.gsub(name, "[^%w]", "_")
 	local path = R.Folder .. "/" .. string.sub(name, -80) .. "." .. ext
-	if not isfile(path) then
+	local function validBody(body)
+		if type(body) ~= "string" or #body < 8 then
+			return false
+		end
+		if ext == "png" then
+			return string.sub(body, 2, 4) == "PNG"
+		elseif ext == "jpg" or ext == "jpeg" then
+			return string.byte(body, 1) == 255 and string.byte(body, 2) == 216
+		end
+		return string.sub(body, 1, 1) ~= "<"
+	end
+	local function download()
 		local ok, body = pcall(game.HttpGet, game, url, true)
-		if not ok or type(body) ~= "string" or #body == 0 or string.sub(body, 1, 1) == "<" then
-			return fail(url, "falha ao baixar:", url, ok and "" or tostring(body))
+		if not ok or not validBody(body) then
+			return false, "falha ao baixar/arquivo invalido: " .. tostring(ok and "conteudo nao e imagem" or body)
 		end
 		pcall(makefolder, "sea")
 		pcall(makefolder, R.Folder)
 		local okw, errw = pcall(writefile, path, body)
 		if not okw then
-			return fail(url, "falha ao salvar:", path, tostring(errw))
+			return false, "falha ao salvar: " .. tostring(errw)
 		end
+		return true
+	end
+	local fresh = false
+	if not isfile(path) then
+		local okd, errd = download()
+		if not okd then
+			return fail(url, errd, url)
+		end
+		fresh = true
 	end
 	local ok, id = pcall(asset, path)
+	if (not ok or type(id) ~= "string" or id == "") and not fresh then
+		-- arquivo em cache provavelmente corrompido: apaga e baixa de novo
+		if delfile then
+			pcall(delfile, path)
+		end
+		local okd, errd = download()
+		if not okd then
+			return fail(url, errd, url)
+		end
+		ok, id = pcall(asset, path)
+	end
 	if not ok or type(id) ~= "string" or id == "" then
 		return fail(url, "getcustomasset falhou:", path, "| erro:", tostring(id))
 	end
