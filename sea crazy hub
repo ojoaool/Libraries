@@ -1009,6 +1009,9 @@ function l.New(o, p, q)
 				if v == "Name" then
 					continue
 				end
+				if v == "Image" then
+					w = d("Core/ImageResolver").Resolve(w)
+				end
 				(r)[v] = w
 			end
 		end
@@ -1790,6 +1793,77 @@ function e.DisableFile(f)
 	end
 end
 return e
+end
+a["Core/ImageResolver"]=function()
+local FS, Log = d("Core/FileSystem"), d("Core/Logger")
+local R = { BaseUrl = nil, Folder = "sea/images" }
+local cache = {}
+local function getAsset()
+	return (getcustomasset or getsynasset)
+end
+local function isUrl(v)
+	return type(v) == "string" and string.match(v, "^https?://") ~= nil
+end
+local function isRelativeImage(v)
+	if type(v) ~= "string" or string.match(v, "^rbx") or string.match(v, "^https?://") then
+		return false
+	end
+	local l = string.lower(v)
+	return string.match(l, "%.png$") ~= nil or string.match(l, "%.jpe?g$") ~= nil
+end
+function R.SetBaseUrl(url)
+	if type(url) == "string" and url ~= "" and string.sub(url, -1) ~= "/" then
+		url = url .. "/"
+	end
+	R.BaseUrl = url
+end
+function R.Resolve(v)
+	if type(v) ~= "string" then
+		return v
+	end
+	local url = v
+	if R.BaseUrl and isRelativeImage(v) then
+		url = R.BaseUrl .. v
+	end
+	if not isUrl(url) then
+		return v
+	end
+	if cache[url] then
+		return cache[url]
+	end
+	local asset = getAsset()
+	if not asset or not FS.IsAvailable() or FS.IsVirtual() then
+		Log.Warn("[ImageResolver] executor sem getcustomasset/writefile; ignorando", url)
+		cache[url] = ""
+		return ""
+	end
+	local ext = string.match(string.lower(url), "%.(%w+)$") or "png"
+	local name = string.gsub(url, "^https?://", "")
+	name = string.gsub(name, "[^%w]", "_")
+	local path = R.Folder .. "/" .. string.sub(name, -80) .. "." .. ext
+	if not FS.IsFile(path) then
+		local ok, body = pcall(game.HttpGet, game, url, true)
+		if not ok or type(body) ~= "string" or #body == 0 or string.sub(body, 1, 1) == "<" then
+			Log.Warn("[ImageResolver] falha ao baixar", url)
+			cache[url] = ""
+			return ""
+		end
+		if not FS.EnsurePath(R.Folder) or not FS.WriteFile(path, body) then
+			Log.Warn("[ImageResolver] falha ao salvar", path)
+			cache[url] = ""
+			return ""
+		end
+	end
+	local ok, id = pcall(asset, path)
+	if not ok or type(id) ~= "string" then
+		Log.Warn("[ImageResolver] getcustomasset falhou", path)
+		cache[url] = ""
+		return ""
+	end
+	cache[url] = id
+	return id
+end
+return R
 end
 a["Core/Logger"]=function()
 local e, f, g, h, i, j, k, l =
@@ -9639,6 +9713,9 @@ function D.CreateWindow(E, F)
 	E._RuntimeSyncDetach = t.Attach(I)
 	g.Info("Window created:", F.Title)
 	return I
+end
+function D.SetImageBaseUrl(E, F)
+	d("Core/ImageResolver").SetBaseUrl(F)
 end
 function D.SetOption(E, F, G)
 	local H = k.Set(E.Options, F, G, E.Window)
