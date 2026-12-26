@@ -1795,7 +1795,12 @@ end
 return e
 end
 a["Core/Branding"]=function()
-local B = { Logo = "rbxassetid://128440006593419" }
+local B = { Logo = "rbxassetid://128440006593419", LogoSize = 44 }
+function B.SetLogoSize(n)
+	if type(n) == "number" then
+		B.LogoSize = math.clamp(math.floor(n), 16, 48)
+	end
+end
 function B.SetLogo(v)
 	if type(v) == "number" then
 		v = "rbxassetid://" .. tostring(math.floor(v))
@@ -9583,6 +9588,9 @@ function D._RestartSnapshotAutoSave(E, F)
 		task.delay(p.GetIntervalSeconds(H.Interval), K)
 	end
 end
+function D.SetLogoSize(E, F)
+	d("Core/Branding").SetLogoSize(F)
+end
 function D.SetLogo(E, F)
 	d("Core/Branding").SetLogo(F)
 end
@@ -9590,6 +9598,9 @@ function D.CreateWindow(E, F)
 	assert(F and F.Title, "Window \u{2014} missing Title")
 	if F.Logo then
 		d("Core/Branding").SetLogo(F.Logo)
+	end
+	if F.LogoSize then
+		d("Core/Branding").SetLogoSize(F.LogoSize)
 	end
 	if E.Unloaded then
 		E.Unloaded = false
@@ -15160,7 +15171,7 @@ function ai.Build(aj)
 									Image = d("Core/Branding").Logo,
 									Position = UDim2.fromScale(0.5, 0.5),
 									ScaleType = Enum.ScaleType.Fit,
-									Size = UDim2.fromScale(1, 1),
+									Size = UDim2.fromOffset(d("Core/Branding").LogoSize, d("Core/Branding").LogoSize),
 									ZIndex = 2,
 									ImageColor3 = ab.GetThemeProperty("LogoColor")
 										or ab.GetThemeProperty("Accent")
