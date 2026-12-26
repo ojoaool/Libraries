@@ -1794,6 +1794,20 @@ function e.DisableFile(f)
 end
 return e
 end
+a["Core/Branding"]=function()
+local B = { Logo = "rbxassetid://128440006593419" }
+function B.SetLogo(v)
+	if type(v) == "number" then
+		v = "rbxassetid://" .. tostring(math.floor(v))
+	elseif type(v) == "string" and string.match(v, "^%d+$") then
+		v = "rbxassetid://" .. v
+	end
+	if type(v) == "string" and v ~= "" then
+		B.Logo = v
+	end
+end
+return B
+end
 a["Core/ImageResolver"]=function()
 local Log = d("Core/Logger")
 local R = { BaseUrl = nil, Folder = "sea/images" }
@@ -9569,8 +9583,14 @@ function D._RestartSnapshotAutoSave(E, F)
 		task.delay(p.GetIntervalSeconds(H.Interval), K)
 	end
 end
+function D.SetLogo(E, F)
+	d("Core/Branding").SetLogo(F)
+end
 function D.CreateWindow(E, F)
 	assert(F and F.Title, "Window \u{2014} missing Title")
+	if F.Logo then
+		d("Core/Branding").SetLogo(F.Logo)
+	end
 	if E.Unloaded then
 		E.Unloaded = false
 	end
@@ -15137,7 +15157,7 @@ function ai.Build(aj)
 									AnchorPoint = Vector2.new(0.5, 0.5),
 									BackgroundTransparency = 1,
 									BorderSizePixel = 0,
-									Image = ae,
+									Image = d("Core/Branding").Logo,
 									Position = UDim2.fromScale(0.5, 0.5),
 									ScaleType = Enum.ScaleType.Fit,
 									Size = UDim2.fromScale(1, 1),
@@ -18336,7 +18356,7 @@ return ae
 end
 a["UI/InfoPanelData"]=function()
 local aa, ab, ac, ad = game:GetService("Players"), game:GetService("Workspace"), d("Core/SafeCall"), {}
-ad.SeaLogo = "rbxassetid://128440006593419"
+ad.SeaLogo = d("Core/Branding").Logo
 local ae = {
 	Default = true,
 	Accent = true,
@@ -19644,7 +19664,7 @@ end function al.New(ao)
 		BackgroundColor3 = am('BackgroundElevated', Color3.fromRGB(24, 24, 24)),
 		BackgroundTransparency = 0.08,
 		BorderSizePixel = 0,
-		Image = ag,
+		Image = d("Core/Branding").Logo,
 		ImageColor3 = am('LogoColor', am('Accent', Color3.fromRGB(255, 185, 255))),
 		Position = UDim2.new(1, -(ai+aj), 1, -(ai+86)),
 		ScaleType = Enum.ScaleType.Fit,
