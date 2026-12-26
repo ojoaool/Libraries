@@ -15078,7 +15078,7 @@ local aa = d("Core/Common")
 local ab, ac = aa.Creator, d("Sidebar/Metrics")
 local ad, ae, af, ag, ah, ai =
 	ab.New,
-	"rbxassetid://78362564258186",
+	"rbxassetid://128440006593419",
 	"http://www.roblox.com/asset/?id=87637008590790",
 	"rbxassetid://10709790948",
 	"rbxasset://fonts/families/SourceSansPro.json",
@@ -18336,7 +18336,7 @@ return ae
 end
 a["UI/InfoPanelData"]=function()
 local aa, ab, ac, ad = game:GetService("Players"), game:GetService("Workspace"), d("Core/SafeCall"), {}
-ad.SeaLogo = "rbxassetid://78362564258186"
+ad.SeaLogo = "rbxassetid://128440006593419"
 local ae = {
 	Default = true,
 	Accent = true,
@@ -19631,7 +19631,7 @@ end
 a["UI/OverlayButton"]=function()
 local aa, ab = game:GetService'UserInputService', d("Core/Common")
 local ac, ad, ae = ab.Creator, ab.Animator, ab.SignalManager
-local af, ag, ah, ai, aj, ak, al, am, an = ac.New, 'rbxassetid://78362564258186', 220, 54, 8, 4, {}, function(af, ag)
+local af, ag, ah, ai, aj, ak, al, am, an = ac.New, 'rbxassetid://128440006593419', 220, 54, 8, 4, {}, function(af, ag)
 	return ac.GetThemeProperty(af)or ag
 end, function(af)
 	return af.UserInputType == Enum.UserInputType.MouseButton1 or af.UserInputType == Enum.UserInputType.Touch
