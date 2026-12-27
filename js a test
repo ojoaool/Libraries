@@ -507,6 +507,24 @@ function Library:CreateWindow(cfg)
 			LayoutOrder = order,
 		}, controls)
 		corner(b, r)
+		local pressedColor = bg:Lerp(Color3.new(0, 0, 0), 0.22)
+		local function isPress(i)
+			return i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch
+		end
+		b.InputBegan:Connect(function(i)
+			if isPress(i) then
+				TweenService:Create(b, TweenInfo.new(0.06, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { BackgroundColor3 = pressedColor }):Play()
+			end
+		end)
+		local function release()
+			TweenService:Create(b, TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { BackgroundColor3 = bg }):Play()
+		end
+		b.InputEnded:Connect(function(i)
+			if isPress(i) then
+				release()
+			end
+		end)
+		b.MouseLeave:Connect(release)
 		return b
 	end
 	local function centerIcon(btn, name, px, color, cut)
@@ -1400,24 +1418,34 @@ function Library:CreateWindow(cfg)
 			-- botão -------------------------------------------------------
 			function Section:AddButton(o)
 				o = o or {}
+				local HOVER = Color3.fromRGB(70, 128, 248)
+				local PRESSED = Color3.fromRGB(34, 86, 208)
 				local b = new("TextButton", {
 					Size = UDim2.fromOffset(0, 18),
 					AutomaticSize = Enum.AutomaticSize.X,
 					BackgroundColor3 = ACCENT,
 					BackgroundTransparency = 0,
+					ClipsDescendants = true, -- a onda do clique fica dentro do botão
 					LayoutOrder = nextOrder(),
 				}, body)
 				corner(b, 5)
-				new("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 12) }, b)
+				-- o layout/padding ficam num Frame interno para a onda não ser empurrada pelo UIListLayout
+				local content = new("Frame", {
+					Size = UDim2.fromOffset(0, 18),
+					AutomaticSize = Enum.AutomaticSize.X,
+					ZIndex = 2,
+				}, b)
+				new("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 12) }, content)
 				new("UIListLayout", {
 					FillDirection = Enum.FillDirection.Horizontal,
 					Padding = UDim.new(0, 6),
 					SortOrder = Enum.SortOrder.LayoutOrder,
 					VerticalAlignment = Enum.VerticalAlignment.Center,
-				}, b)
+				}, content)
+				local iconHolder
 				if o.Icon then
-					local ih = makeIcon(b, o.Icon, 9, WHITE, 18)
-					ih.LayoutOrder = 1
+					iconHolder = makeIcon(content, o.Icon, 9, WHITE, 18)
+					iconHolder.LayoutOrder = 1
 				end
 				new("TextLabel", {
 					Text = o.Name or "Button",
@@ -1427,13 +1455,66 @@ function Library:CreateWindow(cfg)
 					AutomaticSize = Enum.AutomaticSize.X,
 					Size = UDim2.fromOffset(0, 18),
 					LayoutOrder = 2,
-				}, b)
-				local info = TweenInfo.new(0.12)
+				}, content)
+
+				local hovering, pressed = false, false
+				local function restColor()
+					return hovering and HOVER or ACCENT
+				end
+				local function tweenColor(c, t)
+					TweenService:Create(b, TweenInfo.new(t, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { BackgroundColor3 = c }):Play()
+				end
+				local function isPress(i)
+					return i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch
+				end
+
+				-- onda a partir do ponto do clique
+				local function ripple()
+					local k = uiScale.Scale * CS
+					local m = UserInputService:GetMouseLocation()
+					local rel = (m - b.AbsolutePosition) / k
+					local w, h = b.AbsoluteSize.X / k, b.AbsoluteSize.Y / k
+					rel = Vector2.new(math.clamp(rel.X, 0, w), math.clamp(rel.Y, 0, h))
+					local r = new("Frame", {
+						AnchorPoint = Vector2.new(0.5, 0.5),
+						Position = UDim2.fromOffset(rel.X, rel.Y),
+						Size = UDim2.fromOffset(0, 0),
+						BackgroundColor3 = WHITE,
+						BackgroundTransparency = 0.7,
+						ZIndex = 1,
+					}, b)
+					corner(r, 999)
+					local d = math.max(w, h) * 2.4
+					local info = TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+					TweenService:Create(r, info, { Size = UDim2.fromOffset(d, d), BackgroundTransparency = 1 }):Play()
+					task.delay(0.5, function()
+						r:Destroy()
+					end)
+				end
+
 				b.MouseEnter:Connect(function()
-					TweenService:Create(b, info, { BackgroundColor3 = Color3.fromRGB(70, 128, 248) }):Play()
+					hovering = true
+					if not pressed then
+						tweenColor(HOVER, 0.12)
+					end
 				end)
 				b.MouseLeave:Connect(function()
-					TweenService:Create(b, info, { BackgroundColor3 = ACCENT }):Play()
+					hovering = false
+					pressed = false
+					tweenColor(ACCENT, 0.15)
+				end)
+				b.InputBegan:Connect(function(i)
+					if isPress(i) then
+						pressed = true
+						tweenColor(PRESSED, 0.06)
+						ripple()
+					end
+				end)
+				b.InputEnded:Connect(function(i)
+					if isPress(i) then
+						pressed = false
+						tweenColor(restColor(), 0.2)
+					end
 				end)
 				b.MouseButton1Click:Connect(function()
 					fire(o.Callback)
