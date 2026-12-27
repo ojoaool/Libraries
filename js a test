@@ -322,8 +322,9 @@ end
 ---------------------------------------------------------------------
 function Library:CreateWindow(cfg)
 	cfg = cfg or {}
-	local size = cfg.Size or Vector2.new(590, 379)
+	local size = cfg.Size or Vector2.new(640, 420)
 	local HEADER = 62
+	local CS = cfg.ContentScale or 1.12 -- escala do interior (cards); 1 = tamanho original da referência
 	local themeName = (cfg.Theme == "Light") and "Light" or "Dark"
 	local theme = Palettes[themeName]
 	local binds, refreshers, conns = {}, {}, {}
@@ -804,13 +805,14 @@ function Library:CreateWindow(cfg)
 		}, page)
 		-- o padding fica num Frame comum: em ScrollingFrame o UIPadding não reduz a largura dos filhos em escala
 		local holder = new("Frame", {
-			Size = UDim2.new(1, 0, 0, 0),
+			Size = UDim2.new(1 / CS, 0, 0, 0), -- a largura é compensada porque o UIScale abaixo a multiplica
 			AutomaticSize = Enum.AutomaticSize.Y,
 		}, scroll)
+		new("UIScale", { Scale = CS }, holder)
 		new("UIPadding", {
-			PaddingLeft = UDim.new(0, 14),
-			PaddingRight = UDim.new(0, 14),
-			PaddingBottom = UDim.new(0, 12),
+			PaddingLeft = UDim.new(0, 14 / CS),
+			PaddingRight = UDim.new(0, 14 / CS),
+			PaddingBottom = UDim.new(0, 12 / CS),
 		}, holder)
 
 		local cols = new("Frame", {
@@ -1140,7 +1142,7 @@ function Library:CreateWindow(cfg)
 
 				local row = new("Frame", { Size = UDim2.new(1, 0, 0, 17), LayoutOrder = nextOrder() }, body)
 				rowLabel(row, o.Name or "Dropdown", UDim2.new(0.5, 0, 1, 0))
-				local btnW = o.Width or (multi and 104 or 90)
+				local btnW = o.Width or (multi and 104 or 84)
 				local btn = new("TextButton", {
 					AnchorPoint = Vector2.new(1, 0.5),
 					Position = UDim2.new(1, 0, 0.5, 0),
@@ -1254,12 +1256,12 @@ function Library:CreateWindow(cfg)
 					local s = uiScale.Scale
 					local rel = (btn.AbsolutePosition - root.AbsolutePosition) / s
 					local bw, bh = btn.AbsoluteSize.X / s, btn.AbsoluteSize.Y / s
-					local pw = math.max(bw, 96)
+					local pw = math.max(bw / CS, 96) -- medidas em unidades do interior (o popup tem UIScale = CS)
 					local ph = math.min(#D.Options * 18 + 8, 18 * 7 + 8)
-					local px = rel.X + bw - pw
+					local px = rel.X + bw - pw * CS
 					local py = rel.Y + bh + 4
-					if py + ph > size.Y - 4 then
-						py = rel.Y - ph - 4
+					if py + ph * CS > size.Y - 4 then
+						py = rel.Y - ph * CS - 4
 					end
 					popup = new("ScrollingFrame", {
 						Position = UDim2.fromOffset(px, py),
@@ -1272,6 +1274,7 @@ function Library:CreateWindow(cfg)
 					}, root)
 					popup.BackgroundColor3 = theme.Card
 					popup.BackgroundTransparency = 0
+					new("UIScale", { Scale = CS }, popup)
 					corner(popup, 7)
 					local ps = new("UIStroke", { Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Color = theme.Stroke }, popup)
 					new("UIPadding", {
