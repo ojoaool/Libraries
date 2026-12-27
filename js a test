@@ -798,7 +798,7 @@ function Library:CreateWindow(cfg)
 			-- valor em fonte monoespaçada: os dígitos têm largura fixa e o timer não "treme"
 			f.ValLbl = new("TextLabel", {
 				Face = "mono",
-				TextSize = 7,
+				TextSize = 8,
 				AutomaticSize = Enum.AutomaticSize.X,
 				Size = UDim2.fromOffset(0, 18),
 				LayoutOrder = 2,
@@ -1400,7 +1400,7 @@ function Library:CreateWindow(cfg)
 
 				local row = new("Frame", { Size = UDim2.new(1, 0, 0, 17), LayoutOrder = nextOrder() }, body)
 				rowLabel(row, o.Name or "Dropdown", UDim2.new(0.5, 0, 1, 0))
-				local btnW = o.Width or (multi and 104 or 76)
+				local btnW = o.Width or (multi and 104 or 84)
 				local btn = new("TextButton", {
 					AnchorPoint = Vector2.new(1, 0.5),
 					Position = UDim2.new(1, 0, 0.5, 0),
@@ -1689,7 +1689,7 @@ function Library:CreateWindow(cfg)
 					Position = UDim2.fromOffset(16, 0),
 					Size = UDim2.new(1, -20, 1, 0),
 					Face = "mono",
-					TextSize = 7,
+					TextSize = 8,
 					TextXAlignment = Enum.TextXAlignment.Left,
 					TextTruncate = Enum.TextTruncate.AtEnd,
 				}, f)
