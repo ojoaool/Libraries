@@ -6,7 +6,8 @@
 	Window:SetTheme("Dark" | "Light")  Window:Toggle()  Window:SelectTab(tab|nome)  Window:Destroy()
 
 	Tab     = Window:AddTab({ Name, Icon, Columns = 3 })
-	Pill    = Tab:AddPill({ Name, Default, Callback })            -> :Set(bool, silent) :Get()
+	Pill    = Tab:AddPill({ Name, Default, Clickable, Callback }) -> :Set(bool, silent) :Get()
+	          (por padrão o pill é só um indicador: não responde a clique; ligue-o ao toggle com Pill:Set)
 	Section = Tab:AddSection({ Name, Icon, Color, Column, ShowCount })
 
 	Section:AddToggle  ({ Name, Default, Flag, Callback })        -> :Set(bool, silent) :Get()
@@ -208,8 +209,10 @@ do
 		H.bar(6, 5.5, 2.4, 1.5)
 	end
 	D.hook = function(H)
-		H.bar(7.8, 4.5, 1.5, 7)
-		H.ring(5.7, 8.3, 5.4, 5.4, 1.5)
+		H.bar(7.6, 5.2, 1.6, 7.8)
+		H.bar(5, 9.6, 6.4, 1.6)
+		H.bar(2.4, 8.2, 1.6, 3.6)
+		H.disc(7.6, 1.6, 2.4)
 	end
 end
 
@@ -884,9 +887,14 @@ function Library:CreateWindow(cfg)
 			function Pill:Get()
 				return Pill.Value
 			end
-			b.MouseButton1Click:Connect(function()
-				Pill:Set(not Pill.Value)
-			end)
+			-- indicador de status: não recebe clique. Só muda via Pill:Set(), ligado ao toggle da função.
+			if pcfg.Clickable == true then
+				b.MouseButton1Click:Connect(function()
+					Pill:Set(not Pill.Value)
+				end)
+			else
+				b.Interactable = false
+			end
 			return Pill
 		end
 
