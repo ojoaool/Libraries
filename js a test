@@ -16,8 +16,12 @@
 	Section:AddStatus  ({ Text, Color })                          -> :Set(texto, cor?)
 	Section:AddLabel   (texto)                                    -> :Set(texto)
 
-	Icon aceita: glifo de texto ("⚔"), "rbxassetid://123" ou tabela de spritesheet
-	             { Image = "rbxassetid://123", RectSize = Vector2.new(48,48), RectOffset = Vector2.new(0,0) }
+	Icon aceita:
+	  - nome de ícone desenhado pela lib (sem fonte/asset): home, binoculars, eye, globe, sliders, trend,
+	    target, hook, bars, close, minus, chevron, check, send, moon, sun
+	  - "rbxassetid://123"
+	  - tabela de spritesheet { Image = "rbxassetid://123", RectSize = Vector2.new(48,48), RectOffset = Vector2.new(0,0) }
+	  - glifo de texto (pode aparecer como quadrado se a fonte não tiver o símbolo)
 
 	Library.Flags[Flag] guarda o valor atual de cada elemento que tem Flag.
 ]]
@@ -117,9 +121,166 @@ local function inside(frame, p)
 	return p.X >= ap.X and p.X <= ap.X + as.X and p.Y >= ap.Y and p.Y <= ap.Y + as.Y
 end
 
--- ícone: glifo, asset id ou spritesheet. Retorna holder, setColor
-local function makeIcon(parent, ic, px, color, holderH)
+-- ícones desenhados com Frames (não dependem de fonte nem de asset)
+local IconDrawers = {}
+do
+	local D = IconDrawers
+	D.close = function(H)
+		H.bar(6, 6, 10, 1.7, 45)
+		H.bar(6, 6, 10, 1.7, -45)
+	end
+	D.minus = function(H)
+		H.bar(6, 6, 9, 1.7)
+	end
+	D.chevron = function(H)
+		H.bar(3.9, 5.2, 5.6, 1.7, 45)
+		H.bar(8.1, 5.2, 5.6, 1.7, -45)
+	end
+	D.check = function(H)
+		H.bar(3.9, 7, 3.6, 1.7, 45)
+		H.bar(7.5, 5.6, 7, 1.7, -50)
+	end
+	D.send = function(H)
+		local clip = new("Frame", { ClipsDescendants = true }, H.holder)
+		H.place(clip, 6, 6, 4.5, 9)
+		local sq = new("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			BackgroundColor3 = H.color(),
+			BackgroundTransparency = 0,
+			Rotation = 45,
+			Position = UDim2.fromOffset(0, 4.5 * H.u),
+			Size = UDim2.fromOffset(6.36 * H.u, 6.36 * H.u),
+		}, clip)
+		H.reg(sq, "BackgroundColor3")
+	end
+	D.moon = function(H, cut)
+		H.disc(6, 6, 10.5)
+		H.disc(8.8, 4.2, 8.6, cut)
+	end
+	D.sun = function(H, cut)
+		for _, r in ipairs({ 0, 45, 90, 135 }) do
+			H.bar(6, 6, 11.5, 1.1, r)
+		end
+		H.disc(6, 6, 8.4, cut)
+		H.disc(6, 6, 5.6)
+	end
+	D.home = function(H)
+		H.bar(3.75, 3.9, 6.4, 1.5, -45)
+		H.bar(8.25, 3.9, 6.4, 1.5, 45)
+		H.box(6, 8.6, 6.6, 4.4, 1.5, 1)
+	end
+	D.globe = function(H)
+		H.ring(6, 6, 10.6, 10.6, 1.2)
+		H.ring(6, 6, 5, 10.6, 1.1)
+		H.bar(6, 6, 10.6, 1.1)
+	end
+	D.eye = function(H)
+		H.ring(6, 6, 11.5, 7.6, 1.3)
+		H.disc(6, 6, 3.6)
+	end
+	D.sliders = function(H)
+		H.bar(6, 3, 10, 1.2)
+		H.bar(6, 6, 10, 1.2)
+		H.bar(6, 9, 10, 1.2)
+		H.disc(4, 3, 3.2)
+		H.disc(8, 6, 3.2)
+		H.disc(5, 9, 3.2)
+	end
+	D.target = function(H)
+		H.ring(6, 6, 10.4, 10.4, 1.3)
+		H.disc(6, 6, 4)
+	end
+	D.trend = function(H)
+		H.bar(5.8, 6.2, 8, 1.6, -45)
+		H.bar(7.4, 3, 4.6, 1.6)
+		H.bar(9, 4.6, 1.6, 4.6)
+	end
+	D.bars = function(H)
+		H.bar(2.8, 9, 2.4, 4.2)
+		H.bar(6, 7.5, 2.4, 7.2)
+		H.bar(9.2, 6, 2.4, 10)
+	end
+	D.binoculars = function(H)
+		H.ring(3.7, 8, 4.6, 4.6, 1.4)
+		H.ring(8.3, 8, 4.6, 4.6, 1.4)
+		H.bar(3.1, 4.6, 1.7, 4.6)
+		H.bar(8.9, 4.6, 1.7, 4.6)
+		H.bar(6, 5.5, 2.4, 1.5)
+	end
+	D.hook = function(H)
+		H.bar(7.8, 4.5, 1.5, 7)
+		H.ring(5.7, 8.3, 5.4, 5.4, 1.5)
+	end
+end
+
+local function drawIcon(name, holder, px, color, cut)
+	local u = px / 12
+	local targets = {}
+	local H = { holder = holder, u = u }
+	local function reg(inst, prop)
+		targets[#targets + 1] = { inst, prop }
+	end
+	local function place(f, cx, cy, w, h, rot)
+		f.AnchorPoint = Vector2.new(0.5, 0.5)
+		f.Position = UDim2.fromOffset(cx * u, cy * u)
+		f.Size = UDim2.fromOffset(w * u, h * u)
+		f.Rotation = rot or 0
+	end
+	H.reg, H.place = reg, place
+	H.color = function()
+		return color
+	end
+	function H.bar(cx, cy, w, h, rot)
+		local f = new("Frame", { BackgroundColor3 = color, BackgroundTransparency = 0 }, holder)
+		place(f, cx, cy, w, h, rot)
+		corner(f, math.min(w, h) * u / 2)
+		reg(f, "BackgroundColor3")
+		return f
+	end
+	function H.disc(cx, cy, d, col)
+		local f = new("Frame", { BackgroundColor3 = col or color, BackgroundTransparency = 0 }, holder)
+		place(f, cx, cy, d, d)
+		corner(f, d * u / 2)
+		if not col then
+			reg(f, "BackgroundColor3")
+		end
+		return f
+	end
+	function H.ring(cx, cy, w, h, th)
+		local f = new("Frame", {}, holder)
+		place(f, cx, cy, w, h)
+		corner(f, math.min(w, h) * u / 2)
+		reg(new("UIStroke", { Thickness = math.max(1, th * u), Color = color, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, f), "Color")
+		return f
+	end
+	function H.box(cx, cy, w, h, th, r)
+		local f = new("Frame", {}, holder)
+		place(f, cx, cy, w, h)
+		corner(f, (r or 0) * u)
+		reg(new("UIStroke", { Thickness = math.max(1, th * u), Color = color, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, f), "Color")
+		return f
+	end
+	IconDrawers[name](H, cut or Color3.new())
+	return function(c)
+		color = c
+		for _, t in ipairs(targets) do
+			t[1][t[2]] = c
+		end
+	end
+end
+
+-- ícone: nome builtin (close, chevron, home, globe...), glifo, asset id ou spritesheet.
+-- Retorna holder, setColor. `cut` = cor de fundo atrás do ícone (usado por moon/sun).
+local function makeIcon(parent, ic, px, color, holderH, cut)
 	local holder = new("Frame", { Size = UDim2.fromOffset(px, holderH or px) }, parent)
+	if type(ic) == "string" and IconDrawers[ic] then
+		local inner = new("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromOffset(px, px),
+		}, holder)
+		return holder, drawIcon(ic, inner, px, color, cut)
+	end
 	local common = {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
@@ -236,14 +397,14 @@ function Library:CreateWindow(cfg)
 	local header = new("Frame", {
 		Name = "Header",
 		Size = UDim2.new(1, 0, 0, HEADER + 12),
-		BackgroundColor3 = Color3.fromRGB(44, 104, 238),
+		BackgroundColor3 = WHITE, -- o UIGradient multiplica esta cor, então precisa ser branca
 		BackgroundTransparency = 0,
 		ClipsDescendants = true,
 		ZIndex = 1,
 	}, root)
 	corner(header, 12)
 	new("UIGradient", {
-		Color = ColorSequence.new(Color3.fromRGB(38, 96, 231), Color3.fromRGB(58, 121, 247)),
+		Color = ColorSequence.new(Color3.fromRGB(42, 104, 240), Color3.fromRGB(54, 116, 246)),
 		Rotation = 0,
 	}, header)
 
@@ -344,11 +505,25 @@ function Library:CreateWindow(cfg)
 		corner(b, r)
 		return b
 	end
-	local moon = ctrl("☾", 1, 22, NAVY, WHITE, 6)
-	moon.TextSize = 12
+	local function centerIcon(btn, name, px, color, cut)
+		local h = makeIcon(btn, name, px, color, px, cut)
+		h.AnchorPoint = Vector2.new(0.5, 0.5)
+		h.Position = UDim2.fromScale(0.5, 0.5)
+		return h
+	end
+	local moon = ctrl("", 1, 22, NAVY, WHITE, 6)
+	local moonIc
+	local function setMoonIcon(name)
+		if moonIc then
+			moonIc:Destroy()
+		end
+		moonIc = centerIcon(moon, name, 12, WHITE, NAVY)
+	end
 	local keyBtn = ctrl(Window.ToggleKey.Name, 2, 62, NAVY, WHITE, 6)
-	local minBtn = ctrl("—", 3, 22, NAVY, WHITE, 6)
-	local closeBtn = ctrl("✕", 4, 22, WHITE, ACCENT, 11)
+	local minBtn = ctrl("", 3, 22, NAVY, WHITE, 6)
+	centerIcon(minBtn, "minus", 10, WHITE)
+	local closeBtn = ctrl("", 4, 22, WHITE, ACCENT, 11)
+	centerIcon(closeBtn, "close", 9, ACCENT)
 
 	-- drag
 	local dragging, dragStart, startPos = false, nil, nil
@@ -462,7 +637,7 @@ function Library:CreateWindow(cfg)
 		for _, fn in ipairs(refreshers) do
 			fn()
 		end
-		moon.Text = (name == "Dark") and "☾" or "☀"
+		setMoonIcon(name == "Dark" and "moon" or "sun")
 	end
 
 	local function setMinimized(v)
@@ -624,16 +799,21 @@ function Library:CreateWindow(cfg)
 			ScrollingDirection = Enum.ScrollingDirection.Y,
 			VerticalScrollBarInset = Enum.ScrollBarInset.None,
 		}, page)
+		-- o padding fica num Frame comum: em ScrollingFrame o UIPadding não reduz a largura dos filhos em escala
+		local holder = new("Frame", {
+			Size = UDim2.new(1, 0, 0, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+		}, scroll)
 		new("UIPadding", {
 			PaddingLeft = UDim.new(0, 14),
 			PaddingRight = UDim.new(0, 14),
 			PaddingBottom = UDim.new(0, 12),
-		}, scroll)
+		}, holder)
 
 		local cols = new("Frame", {
 			Size = UDim2.new(1, 0, 0, 0),
 			AutomaticSize = Enum.AutomaticSize.Y,
-		}, scroll)
+		}, holder)
 		new("UIListLayout", {
 			FillDirection = Enum.FillDirection.Horizontal,
 			Padding = UDim.new(0, 10),
@@ -728,9 +908,9 @@ function Library:CreateWindow(cfg)
 			stroke(card, "Stroke")
 			new("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder }, card)
 
-			local head = new("Frame", { Size = UDim2.new(1, 0, 0, 30), LayoutOrder = 0 }, card)
+			local head = new("Frame", { Size = UDim2.new(1, 0, 0, 28), LayoutOrder = 0 }, card)
 			local iconBox = new("Frame", {
-				Position = UDim2.fromOffset(9, 7),
+				Position = UDim2.fromOffset(9, 6),
 				Size = UDim2.fromOffset(16, 16),
 				BackgroundColor3 = scfg.Color or ACCENT,
 				BackgroundTransparency = 0,
@@ -770,7 +950,7 @@ function Library:CreateWindow(cfg)
 			new("UIPadding", {
 				PaddingLeft = UDim.new(0, 10),
 				PaddingRight = UDim.new(0, 10),
-				PaddingBottom = UDim.new(0, 8),
+				PaddingBottom = UDim.new(0, 7),
 			}, body)
 			new("UIListLayout", { Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder }, body)
 
@@ -796,7 +976,7 @@ function Library:CreateWindow(cfg)
 				local T = { Value = o.Default == true }
 				Section.Toggles += 1
 				updateCount()
-				local row = new("TextButton", { Size = UDim2.new(1, 0, 0, 16), LayoutOrder = nextOrder() }, body)
+				local row = new("TextButton", { Size = UDim2.new(1, 0, 0, 15), LayoutOrder = nextOrder() }, body)
 				rowLabel(row, o.Name or "Toggle")
 				local sw = new("Frame", {
 					AnchorPoint = Vector2.new(1, 0.5),
@@ -950,7 +1130,7 @@ function Library:CreateWindow(cfg)
 					D.Value = o.Default or D.Options[1]
 				end
 
-				local row = new("Frame", { Size = UDim2.new(1, 0, 0, 18), LayoutOrder = nextOrder() }, body)
+				local row = new("Frame", { Size = UDim2.new(1, 0, 0, 17), LayoutOrder = nextOrder() }, body)
 				rowLabel(row, o.Name or "Dropdown", UDim2.new(0.5, 0, 1, 0))
 				local btnW = o.Width or (multi and 104 or 90)
 				local btn = new("TextButton", {
@@ -970,15 +1150,12 @@ function Library:CreateWindow(cfg)
 					TextTruncate = Enum.TextTruncate.AtEnd,
 				}, btn)
 				bind(txt, { TextColor3 = "Text" })
-				local arrow = new("TextLabel", {
-					AnchorPoint = Vector2.new(1, 0.5),
-					Position = UDim2.new(1, -5, 0.5, 0),
-					Size = UDim2.fromOffset(10, 10),
-					Text = "▾",
-					Font = Enum.Font.GothamBold,
-					TextSize = 9,
-				}, btn)
-				bind(arrow, { TextColor3 = "Sub" })
+				local arrow, setArrow = makeIcon(btn, "chevron", 9, theme.Sub)
+				arrow.AnchorPoint = Vector2.new(1, 0.5)
+				arrow.Position = UDim2.new(1, -5, 0.5, 0)
+				onTheme(function()
+					setArrow(theme.Sub)
+				end)
 
 				local function isSelected(opt)
 					if multi then
@@ -1112,16 +1289,10 @@ function Library:CreateWindow(cfg)
 							Size = UDim2.new(1, -22, 1, 0),
 							TextColor3 = theme.Text,
 						}, item)
-						local chk = new("TextLabel", {
-							Text = "✓",
-							Font = Enum.Font.GothamBold,
-							TextSize = 9,
-							TextColor3 = ACCENT,
-							AnchorPoint = Vector2.new(1, 0.5),
-							Position = UDim2.new(1, -5, 0.5, 0),
-							Size = UDim2.fromOffset(10, 10),
-							Visible = false,
-						}, item)
+						local chk = makeIcon(item, "check", 9, ACCENT)
+						chk.AnchorPoint = Vector2.new(1, 0.5)
+						chk.Position = UDim2.new(1, -5, 0.5, 0)
+						chk.Visible = false
 						marks[opt] = { Label = l, Check = chk }
 						item.MouseEnter:Connect(function()
 							item.BackgroundTransparency = 0
@@ -1173,20 +1344,34 @@ function Library:CreateWindow(cfg)
 			-- botão -------------------------------------------------------
 			function Section:AddButton(o)
 				o = o or {}
-				local text = (o.Icon and (o.Icon .. "  ") or "") .. (o.Name or "Button")
 				local b = new("TextButton", {
 					Size = UDim2.fromOffset(0, 18),
 					AutomaticSize = Enum.AutomaticSize.X,
 					BackgroundColor3 = ACCENT,
 					BackgroundTransparency = 0,
-					Text = text,
-					TextColor3 = WHITE,
-					Font = Enum.Font.GothamBold,
-					TextSize = 9,
 					LayoutOrder = nextOrder(),
 				}, body)
 				corner(b, 5)
-				new("UIPadding", { PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12) }, b)
+				new("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 12) }, b)
+				new("UIListLayout", {
+					FillDirection = Enum.FillDirection.Horizontal,
+					Padding = UDim.new(0, 6),
+					SortOrder = Enum.SortOrder.LayoutOrder,
+					VerticalAlignment = Enum.VerticalAlignment.Center,
+				}, b)
+				if o.Icon then
+					local ih = makeIcon(b, o.Icon, 9, WHITE, 18)
+					ih.LayoutOrder = 1
+				end
+				new("TextLabel", {
+					Text = o.Name or "Button",
+					Font = Enum.Font.GothamBold,
+					TextSize = 9,
+					TextColor3 = WHITE,
+					AutomaticSize = Enum.AutomaticSize.X,
+					Size = UDim2.fromOffset(0, 18),
+					LayoutOrder = 2,
+				}, b)
 				local info = TweenInfo.new(0.12)
 				b.MouseEnter:Connect(function()
 					TweenService:Create(b, info, { BackgroundColor3 = Color3.fromRGB(70, 128, 248) }):Play()
@@ -1204,7 +1389,8 @@ function Library:CreateWindow(cfg)
 			function Section:AddStatus(o)
 				o = o or {}
 				local St = { Text = o.Text or "", Color = o.Color }
-				local f = new("Frame", { Size = UDim2.new(1, 0, 0, 18), LayoutOrder = nextOrder() }, body)
+				-- LayoutOrder alto: o status sempre fica no fim do card, mesmo se criado antes dos outros elementos
+				local f = new("Frame", { Size = UDim2.new(1, 0, 0, 16), LayoutOrder = 100000 + nextOrder() }, body)
 				fill(f, "Inset")
 				corner(f, 5)
 				stroke(f, "Stroke")
