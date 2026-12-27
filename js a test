@@ -602,6 +602,37 @@ function Library:CreateWindow(cfg)
 		end
 	end)
 
+	-- transição entre abas: véu da cor da janela que some aos poucos + a página sobe de leve
+	local transition = new("Frame", {
+		Position = UDim2.fromOffset(0, HEADER),
+		Size = UDim2.new(1, 0, 1, -HEADER),
+		ZIndex = 3,
+		Visible = false,
+	}, root)
+	fill(transition, "Window")
+	corner(transition, 12)
+	local transitionTween = nil
+	local function playTransition(page)
+		if transitionTween then
+			transitionTween:Cancel()
+		end
+		local info = TweenInfo.new(0.24, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+		root.ClipsDescendants = true -- evita a página escorrer para fora da borda durante o slide
+		page.Position = UDim2.fromOffset(0, HEADER + 8)
+		transition.BackgroundTransparency = 0
+		transition.Visible = true
+		TweenService:Create(page, info, { Position = UDim2.fromOffset(0, HEADER) }):Play()
+		local tw = TweenService:Create(transition, info, { BackgroundTransparency = 1 })
+		transitionTween = tw
+		tw.Completed:Connect(function(state)
+			if state == Enum.PlaybackState.Completed and transitionTween == tw then
+				transition.Visible = false
+				root.ClipsDescendants = minimized
+			end
+		end)
+		tw:Play()
+	end
+
 	-- visibilidade das páginas / estilo das abas
 	local function refreshPages()
 		for _, t in ipairs(Window.Tabs) do
@@ -621,9 +652,16 @@ function Library:CreateWindow(cfg)
 		if type(tab) ~= "table" then
 			return
 		end
+		if tab == Window.ActiveTab then
+			return
+		end
+		local previous = Window.ActiveTab
 		closeActive()
 		Window.ActiveTab = tab
 		refreshPages()
+		if previous and not minimized then
+			playTransition(tab.Page)
+		end
 	end
 
 	-- tema / minimizar / fechar / toggle ----------------------------------
@@ -991,22 +1029,22 @@ function Library:CreateWindow(cfg)
 				local sw = new("Frame", {
 					AnchorPoint = Vector2.new(1, 0.5),
 					Position = UDim2.new(1, 0, 0.5, 0),
-					Size = UDim2.fromOffset(24, 13),
+					Size = UDim2.fromOffset(26, 15),
 					BackgroundTransparency = 0,
 				}, row)
-				corner(sw, 7)
+				corner(sw, 8)
 				local knob = new("Frame", {
 					AnchorPoint = Vector2.new(0, 0.5),
-					Size = UDim2.fromOffset(9, 9),
+					Size = UDim2.fromOffset(11, 11),
 					BackgroundTransparency = 0,
 				}, sw)
-				corner(knob, 5)
+				corner(knob, 6)
 				local function render(animate)
 					local on = T.Value
 					local info = TweenInfo.new(animate and 0.15 or 0, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 					TweenService:Create(sw, info, { BackgroundColor3 = on and ACCENT or theme.Off }):Play()
 					TweenService:Create(knob, info, {
-						Position = on and UDim2.new(1, -11, 0.5, 0) or UDim2.new(0, 2, 0.5, 0),
+						Position = on and UDim2.new(1, -13, 0.5, 0) or UDim2.new(0, 2, 0.5, 0),
 						BackgroundColor3 = on and WHITE or theme.Knob,
 					}):Play()
 				end
@@ -1069,23 +1107,30 @@ function Library:CreateWindow(cfg)
 					ZIndex = 2,
 				}, track)
 				corner(knob, 5)
-				local kStroke = new("UIStroke", { Thickness = 1.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, knob)
+				local kStroke = new("UIStroke", { Thickness = 0, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, knob)
 				local hit = new("TextButton", { Position = UDim2.fromOffset(0, 10), Size = UDim2.new(1, 0, 0, 16) }, row)
 
-				local function render()
+				local function render(animate)
 					local pct = (max > min) and (S.Value - min) / (max - min) or 0
-					bar.Size = UDim2.new(pct, 0, 1, 0)
-					knob.Position = UDim2.new(pct, 0, 0.5, 0)
 					local atMin = S.Value <= min
-					knob.BackgroundColor3 = atMin and theme.Card or WHITE
-					kStroke.Color = atMin and theme.Sub or ACCENT
+					local info = TweenInfo.new(animate and 0.14 or 0, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+					TweenService:Create(bar, info, { Size = UDim2.new(pct, 0, 1, 0) }):Play()
+					TweenService:Create(knob, info, {
+						Position = UDim2.new(pct, 0, 0.5, 0),
+						BackgroundColor3 = atMin and theme.Card or WHITE,
+					}):Play()
+					-- contorno fininho só quando está no mínimo (para a bolinha vazada continuar visível)
+					kStroke.Thickness = atMin and 1 or 0
+					kStroke.Color = theme.Sub
 					local txt = string.format('<font color="%s">%s%s</font>', hex(atMin and theme.Sub or ACCENT), tostring(S.Value), o.Suffix or "")
 					if o.ShowRange then
 						txt ..= string.format('  <font color="%s">· %s-%s</font>', hex(theme.Sub), tostring(min), tostring(max))
 					end
 					val.Text = txt
 				end
-				onTheme(render)
+				onTheme(function()
+					render(false)
+				end)
 				if o.Flag then
 					Library.Flags[o.Flag] = S.Value
 				end
@@ -1097,7 +1142,7 @@ function Library:CreateWindow(cfg)
 					if o.Flag then
 						Library.Flags[o.Flag] = v
 					end
-					render()
+					render(true)
 					if changed and not silent then
 						fire(o.Callback, v)
 					end
