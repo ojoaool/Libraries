@@ -1,4 +1,5 @@
---// FarmUI Library v2.8 (bugfix)
+--// FarmUI Library v2.8.1 (bugfix)
+--// v2.8.1: AddDropdown -> math.clamp(max < min) corrigido (needBtn agora é >= MIN_BTN)
 --// Corrigido vs v2.7:
 --//  [A] CRÍTICO: closeDropdown era chamada em SelectTab antes de ser declarada (global nil) -> erro ao trocar de aba
 --//  [B] CRÍTICO: colunas se sobrepunham (a 1ª coluna era redimensionada p/ 100% pelo defer/resize com totalCols=1)
@@ -1025,9 +1026,12 @@ function Library:CreateWindow(cfg)
 		for _, opt in ipairs(options) do
 			maxOpt = math.max(maxOpt, getTextWidth(tostring(opt) .. "  ▾", 11))
 		end
-		local needBtn = maxOpt + 16
-		local labelW  = getTextWidth(text, 12)
+
+		-- FIX v2.8.1: MIN_BTN declarado antes e needBtn nunca menor que ele,
+		-- senão math.clamp(x, MIN_BTN, needBtn) dá "max must be >= min" com opções curtas
 		local MIN_BTN = 64
+		local needBtn = math.max(maxOpt + 16, MIN_BTN)
+		local labelW  = getTextWidth(text, 12)
 
 		local function relayout()
 			local safeScale = math.max(scale.Scale, 0.1)
