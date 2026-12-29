@@ -8,6 +8,7 @@
 	Tab     = Window:AddTab({ Name, Icon, Columns = 3 })
 	Pill    = Tab:AddPill({ Name, Default, Clickable, Callback }) -> :Set(bool, silent) :Get()
 	          (por padrão o pill é só um indicador: não responde a clique; ligue-o ao toggle com Pill:Set)
+	          Pills que não cabem antes da barra de status viram um chip "+N"; clicar nele lista os escondidos com o estado.
 	Section = Tab:AddSection({ Name, Icon, Color, Column, ShowCount })
 
 	Section:AddToggle  ({ Name, Default, Flag, Callback })        -> :Set(bool, silent) :Get()
@@ -776,6 +777,14 @@ function Library:CreateWindow(cfg)
 		SortOrder = Enum.SortOrder.LayoutOrder,
 		VerticalAlignment = Enum.VerticalAlignment.Center,
 	}, statusFrame)
+	-- o espaço dos pills é o que sobra à esquerda da barra de status: refaz o overflow quando ela muda de largura
+	connect(statusFrame:GetPropertyChangedSignal("AbsoluteSize"), function()
+		for _, t in ipairs(Window.Tabs) do
+			if t.LayoutPills then
+				t.LayoutPills()
+			end
+		end
+	end)
 
 	local statusFields, statusCount = {}, 0
 	local function renderStatus(f)
@@ -1453,6 +1462,197 @@ function Library:CreateWindow(cfg)
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}, pillsFrame)
 
+		-- overflow: o que não cabe antes da barra de status vira um chip "+N" (clique lista os escondidos)
+		local PILL_GAP = 6
+		local chip = new("TextButton", {
+			Size = UDim2.fromOffset(30, 18),
+			Text = "+0",
+			TextSize = 9,
+			Visible = false,
+			LayoutOrder = 10000,
+		}, pillsFrame)
+		fill(chip, "Field")
+		corner(chip, 9)
+		stroke(chip, "Stroke")
+		bind(chip, { TextColor3 = "Sub" })
+
+		local chipWidths = {}
+		local function chipWidth(n)
+			if not chipWidths[n] then
+				chipWidths[n] = math.ceil(measureText("+" .. n, 9, Fonts.reg)) + 18
+			end
+			return chipWidths[n]
+		end
+
+		local shownCount = 0
+		local ovPanel, ovOutside = nil, nil
+		local function closeOverflow()
+			if ovPanel then
+				ovPanel:Destroy()
+				ovPanel = nil
+			end
+			if ovOutside then
+				ovOutside:Disconnect()
+				ovOutside = nil
+			end
+			Tab.OverflowRefresh = nil
+			if activeClose == closeOverflow then
+				activeClose = nil
+			end
+		end
+
+		local function layoutPills()
+			local n = #Tab.Pills
+			local statusW = statusFrame.AbsoluteSize.X / uiScale.Scale
+			local avail = size.X - 14 - 16 - 14 - statusW -- margem esquerda, direita e respiro até o status
+
+			local total = 0
+			for i, p in ipairs(Tab.Pills) do
+				total += p.Width + (i > 1 and PILL_GAP or 0)
+			end
+
+			local shown = n
+			if total > avail then
+				-- não cabe tudo: mostra quantos couberem junto com o chip "+N"
+				shown = 0
+				local used = 0
+				for i, p in ipairs(Tab.Pills) do
+					local w = used + (i > 1 and PILL_GAP or 0) + p.Width
+					if w + PILL_GAP + chipWidth(n - i) <= avail and i < n then
+						used = w
+						shown = i
+					else
+						break
+					end
+				end
+			end
+
+			for i, p in ipairs(Tab.Pills) do
+				p.Instance.Visible = i <= shown
+			end
+			local hidden = n - shown
+			if hidden > 0 then
+				chip.Text = "+" .. hidden
+				chip.Size = UDim2.fromOffset(chipWidth(hidden), 18)
+			end
+			chip.Visible = hidden > 0
+			if shown ~= shownCount then
+				closeOverflow() -- a lista de escondidos mudou
+			end
+			shownCount = shown
+		end
+		Tab.LayoutPills = layoutPills
+
+		local function openOverflow()
+			closeActive()
+			local hidden = {}
+			for i = shownCount + 1, #Tab.Pills do
+				hidden[#hidden + 1] = Tab.Pills[i]
+			end
+			if #hidden == 0 then
+				return
+			end
+			local ROW = 22
+			local maxW = 0
+			for _, p in ipairs(hidden) do
+				maxW = math.max(maxW, p.TextWidth)
+			end
+			local PW = math.clamp(maxW + 44, 110, 220)
+			local PH = math.min(#hidden, 7) * (ROW + 1) + 8
+			local rel = (chip.AbsolutePosition - root.AbsolutePosition) / uiScale.Scale
+			local px = math.min(rel.X, size.X - 14 - PW)
+
+			ovPanel = new("ScrollingFrame", {
+				Position = UDim2.fromOffset(px, rel.Y + 18 + 5),
+				Size = UDim2.fromOffset(PW, PH),
+				CanvasSize = UDim2.new(),
+				AutomaticCanvasSize = Enum.AutomaticSize.Y,
+				ScrollBarThickness = 2,
+				ScrollBarImageColor3 = Color3.fromRGB(90, 96, 115),
+				BackgroundColor3 = theme.Card,
+				BackgroundTransparency = 0,
+				ZIndex = 60,
+			}, root)
+			corner(ovPanel, 8)
+			new("UIStroke", { Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Color = theme.Stroke }, ovPanel)
+			new("UIListLayout", {
+				Padding = UDim.new(0, 1),
+				SortOrder = Enum.SortOrder.LayoutOrder,
+				HorizontalAlignment = Enum.HorizontalAlignment.Center,
+			}, ovPanel)
+			new("Frame", { Size = UDim2.new(1, 0, 0, 3), LayoutOrder = 0 }, ovPanel)
+
+			local refs = {}
+			for i, p in ipairs(hidden) do
+				local r = new("TextButton", {
+					Size = UDim2.new(1, -8, 0, ROW),
+					BackgroundColor3 = theme.Field,
+					LayoutOrder = i,
+				}, ovPanel)
+				corner(r, 6)
+				local d = new("Frame", {
+					AnchorPoint = Vector2.new(0, 0.5),
+					Position = UDim2.new(0, 9, 0.5, 0),
+					Size = UDim2.fromOffset(5, 5),
+					BackgroundTransparency = 0,
+				}, r)
+				corner(d, 3)
+				new("TextLabel", {
+					Text = p.Name,
+					TextSize = 9,
+					TextColor3 = theme.Text,
+					TextXAlignment = Enum.TextXAlignment.Left,
+					TextTruncate = Enum.TextTruncate.AtEnd,
+					Position = UDim2.fromOffset(22, 0),
+					Size = UDim2.new(1, -28, 1, 0),
+				}, r)
+				refs[i] = { pill = p, dot = d }
+				if p.Clickable then
+					r.MouseEnter:Connect(function()
+						r.BackgroundTransparency = 0
+					end)
+					r.MouseLeave:Connect(function()
+						r.BackgroundTransparency = 1
+					end)
+					r.MouseButton1Click:Connect(function()
+						p:Set(not p.Value)
+					end)
+				else
+					r.Interactable = false -- os pills são indicadores, não botões
+				end
+			end
+			local function refreshDots()
+				for _, ref in ipairs(refs) do
+					ref.dot.BackgroundColor3 = ref.pill.Value and GREEN or theme.Sub
+				end
+			end
+			refreshDots()
+			Tab.OverflowRefresh = refreshDots
+
+			activeClose = closeOverflow
+			ovOutside = UserInputService.InputBegan:Connect(function(input)
+				if input.KeyCode == Enum.KeyCode.Escape then
+					closeOverflow()
+					return
+				end
+				if input.UserInputType ~= Enum.UserInputType.MouseButton1 and input.UserInputType ~= Enum.UserInputType.Touch then
+					return
+				end
+				local m = UserInputService:GetMouseLocation()
+				if ovPanel and not inside(ovPanel, m) and not inside(chip, m) then
+					closeOverflow()
+				end
+			end)
+		end
+
+		chip.MouseButton1Click:Connect(function()
+			if ovPanel then
+				closeOverflow()
+			else
+				openOverflow()
+			end
+		end)
+
 		local scroll = new("ScrollingFrame", {
 			Position = UDim2.fromOffset(0, 38),
 			Size = UDim2.new(1, 0, 1, -38),
@@ -1501,14 +1701,22 @@ function Library:CreateWindow(cfg)
 		-- pills ------------------------------------------------------
 		function Tab:AddPill(pcfg)
 			pcfg = pcfg or {}
-			local Pill = { Value = pcfg.Default == true }
+			local name = pcfg.Name or "Pill"
+			local textW = math.ceil(measureText(name, 9, Fonts.reg))
+			local Pill = {
+				Value = pcfg.Default == true,
+				Name = name,
+				TextWidth = textW,
+				Width = 8 + 5 + 5 + textW + 9, -- padding + bolinha + espaço + texto + padding
+				Clickable = pcfg.Clickable == true,
+			}
 			Tab.Pills[#Tab.Pills + 1] = Pill
 			local b = new("TextButton", {
-				Size = UDim2.fromOffset(0, 18),
-				AutomaticSize = Enum.AutomaticSize.X,
+				Size = UDim2.fromOffset(Pill.Width, 18),
 				BackgroundTransparency = 0,
 				LayoutOrder = #Tab.Pills,
 			}, pillsFrame)
+			Pill.Instance = b
 			corner(b, 9)
 			local st = new("UIStroke", { Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, b)
 			new("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 9) }, b)
@@ -1521,10 +1729,9 @@ function Library:CreateWindow(cfg)
 			local dot = new("Frame", { Size = UDim2.fromOffset(5, 5), BackgroundTransparency = 0, LayoutOrder = 1 }, b)
 			corner(dot, 3)
 			local lbl = new("TextLabel", {
-				Text = pcfg.Name or "Pill",
+				Text = name,
 				TextSize = 9,
-				AutomaticSize = Enum.AutomaticSize.X,
-				Size = UDim2.fromOffset(0, 18),
+				Size = UDim2.fromOffset(textW, 18),
 				LayoutOrder = 2,
 			}, b)
 			local function render()
@@ -1543,6 +1750,9 @@ function Library:CreateWindow(cfg)
 			function Pill:Set(v, silent)
 				Pill.Value = v == true
 				render()
+				if Tab.OverflowRefresh then
+					Tab.OverflowRefresh() -- se a lista do "+N" está aberta, atualiza as bolinhas
+				end
 				if not silent then
 					fire(pcfg.Callback, Pill.Value)
 				end
@@ -1558,6 +1768,7 @@ function Library:CreateWindow(cfg)
 			else
 				b.Interactable = false
 			end
+			layoutPills()
 			return Pill
 		end
 
