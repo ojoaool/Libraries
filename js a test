@@ -1673,6 +1673,7 @@ function Library:CreateWindow(cfg)
 		new("UIPadding", {
 			PaddingLeft = UDim.new(0, 14 / CS),
 			PaddingRight = UDim.new(0, 14 / CS),
+			PaddingTop = UDim.new(0, 3 / CS),
 			PaddingBottom = UDim.new(0, 12 / CS),
 		}, holder)
 
@@ -1833,6 +1834,8 @@ function Library:CreateWindow(cfg)
 			bind(countLbl, { TextColor3 = "Sub" })
 			local function updateCount()
 				countLbl.Text = tostring(Section.Toggles)
+				-- o contador conta toggles: seção sem toggle não mostra "0"
+				countLbl.Visible = scfg.ShowCount ~= false and Section.Toggles > 0
 			end
 			updateCount()
 
@@ -1962,9 +1965,11 @@ function Library:CreateWindow(cfg)
 					local pct = (max > min) and (S.Value - min) / (max - min) or 0
 					local atMin = S.Value <= min
 					local info = TweenInfo.new(animate and 0.14 or 0, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-					TweenService:Create(bar, info, { Size = UDim2.new(pct, 0, 1, 0) }):Play()
+					-- o centro da bolinha vai de 7px a (largura - 7px), assim ela nunca passa da borda do card
+					local off = 7 - 14 * pct
+					TweenService:Create(bar, info, { Size = UDim2.new(pct, off, 1, 0) }):Play()
 					TweenService:Create(knob, info, {
-						Position = UDim2.new(pct, 0, 0.5, 0),
+						Position = UDim2.new(pct, off, 0.5, 0),
 						BackgroundColor3 = atMin and theme.Card or WHITE,
 					}):Play()
 					-- contorno fininho só quando está no mínimo (para a bolinha vazada continuar visível)
@@ -1999,11 +2004,12 @@ function Library:CreateWindow(cfg)
 					return S.Value
 				end
 				local function fromX(x)
-					local w = track.AbsoluteSize.X
+					local k = knob.AbsoluteSize.X / 14 -- escala absoluta atual (UIScale da janela e do interior)
+					local w = track.AbsoluteSize.X - 14 * k
 					if w <= 0 then
 						return
 					end
-					local rel = math.clamp((x - track.AbsolutePosition.X) / w, 0, 1)
+					local rel = math.clamp((x - track.AbsolutePosition.X - 7 * k) / w, 0, 1)
 					S:Set(min + (max - min) * rel)
 				end
 				hit.InputBegan:Connect(function(i)
