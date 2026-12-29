@@ -26,6 +26,13 @@
 
 	Library.Flags[Flag] guarda o valor atual de cada elemento que tem Flag.
 
+	Esconder/mostrar: Window:Hide() / Window:Show() / Window:Toggle() (o botão "—" e a tecla usam isso). Ao esconder aparece
+	o aviso "Hub hidden - press <tecla> to open" (Toast = false desativa; ToastImage/Avatar = imagem do aviso).
+	Window:Collapse(bool?) recolhe só o header (o antigo minimizar).
+
+	Busca: a lupa ao lado do Server procura toggles, sliders, dropdowns e botões de todas as abas (Search = false desativa).
+	Qualquer elemento aceita Keywords = { "termo", ... } para ser encontrado por outros nomes.
+
 	Fontes: o CreateWindow chama Library:LoadFonts() (use LoadFonts = false para pular). Ele baixa Plus Jakarta Sans e
 	JetBrains Mono do repositório autumn-assets para a pasta "UILib/fonts" do executor (só na primeira vez) e registra
 	via getcustomasset. Precisa de writefile/readfile/isfile/isfolder/makefolder/getcustomasset e HttpGet/request.
@@ -405,6 +412,10 @@ do
 		H.bar(2.4, 8.2, 1.6, 3.6)
 		H.disc(7.6, 1.6, 2.4)
 	end
+	D.search = function(H)
+		H.ring(5.2, 5.2, 7.8, 7.8, 1.6)
+		H.bar(9.7, 9.7, 4.6, 1.7, 45)
+	end
 end
 
 local function drawIcon(name, holder, px, color, cut)
@@ -522,7 +533,7 @@ function Library:CreateWindow(cfg)
 	local themeName = (cfg.Theme == "Light") and "Light" or "Dark"
 	local theme = Palettes[themeName]
 	local binds, refreshers, conns = {}, {}, {}
-	local Window = { Tabs = {}, ActiveTab = nil, ToggleKey = cfg.ToggleKey or Enum.KeyCode.RightShift }
+	local Window = { Tabs = {}, ActiveTab = nil, Index = {}, ToggleKey = cfg.ToggleKey or Enum.KeyCode.RightShift }
 	local activeClose = nil
 	local minimized = false
 
@@ -908,11 +919,129 @@ function Library:CreateWindow(cfg)
 		}):Play()
 	end
 
-	function Window:Toggle()
-		root.Visible = not root.Visible
-		if not root.Visible then
-			closeActive()
+	-- aviso ao esconder o hub: "Hub hidden - press [tecla] to open"
+	local toast = nil
+	local function hideToast()
+		local t = toast
+		if not t then
+			return
 		end
+		toast = nil
+		TweenService:Create(t, TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+			Position = UDim2.new(0.5, 0, 0, -60),
+		}):Play()
+		task.delay(0.26, function()
+			t:Destroy()
+		end)
+	end
+	local function showToast()
+		if cfg.Toast == false then
+			return
+		end
+		hideToast()
+		local img = cfg.ToastImage or cfg.Avatar
+		local t = new("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0),
+			Position = UDim2.new(0.5, 0, 0, -60),
+			Size = UDim2.fromOffset(0, 34),
+			AutomaticSize = Enum.AutomaticSize.X,
+			BackgroundColor3 = theme.Card,
+			BackgroundTransparency = 0.04,
+			ZIndex = 200,
+		}, gui)
+		corner(t, 17)
+		new("UIStroke", { Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Color = theme.Stroke }, t)
+		new("UIScale", { Scale = uiScale.Scale }, t)
+		new("UIPadding", { PaddingLeft = UDim.new(0, 5), PaddingRight = UDim.new(0, 14) }, t)
+		new("UIListLayout", {
+			FillDirection = Enum.FillDirection.Horizontal,
+			Padding = UDim.new(0, 8),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+			VerticalAlignment = Enum.VerticalAlignment.Center,
+		}, t)
+
+		local av = new("Frame", {
+			Size = UDim2.fromOffset(24, 24),
+			BackgroundColor3 = ACCENT,
+			BackgroundTransparency = 0,
+			ClipsDescendants = true,
+			LayoutOrder = 1,
+		}, t)
+		corner(av, 12)
+		if img then
+			new("ImageLabel", { Image = img, Size = UDim2.fromScale(1, 1), ScaleType = Enum.ScaleType.Crop }, av)
+		else
+			local ih = makeIcon(av, "eye", 12, WHITE)
+			ih.AnchorPoint = Vector2.new(0.5, 0.5)
+			ih.Position = UDim2.fromScale(0.5, 0.5)
+		end
+
+		new("TextLabel", {
+			Text = "Hub hidden - press",
+			TextSize = 9,
+			TextColor3 = theme.Text,
+			AutomaticSize = Enum.AutomaticSize.X,
+			Size = UDim2.fromOffset(0, 34),
+			LayoutOrder = 2,
+		}, t)
+		local keyName = Window.ToggleKey.Name
+		local cap = new("Frame", {
+			Size = UDim2.fromOffset(math.ceil(measureText(keyName, 8, Fonts.semi)) + 14, 20),
+			BackgroundColor3 = theme.Field,
+			BackgroundTransparency = 0,
+			LayoutOrder = 3,
+		}, t)
+		corner(cap, 6)
+		new("UIStroke", { Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Color = theme.Stroke }, cap)
+		new("TextLabel", {
+			Text = keyName,
+			Face = "semi",
+			TextSize = 8,
+			TextColor3 = theme.Text,
+			Size = UDim2.fromScale(1, 1),
+		}, cap)
+		new("TextLabel", {
+			Text = "to open",
+			TextSize = 9,
+			TextColor3 = theme.Text,
+			AutomaticSize = Enum.AutomaticSize.X,
+			Size = UDim2.fromOffset(0, 34),
+			LayoutOrder = 4,
+		}, t)
+
+		toast = t
+		TweenService:Create(t, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+			Position = UDim2.new(0.5, 0, 0, 16),
+		}):Play()
+		task.delay(3.4, function()
+			if toast == t then
+				hideToast()
+			end
+		end)
+	end
+
+	function Window:Show()
+		root.Visible = true
+		hideToast()
+	end
+	function Window:Hide()
+		closeActive()
+		root.Visible = false
+		showToast()
+	end
+	function Window:Toggle()
+		if root.Visible then
+			Window:Hide()
+		else
+			Window:Show()
+		end
+	end
+	-- recolhe só o header (o antigo "minimizar")
+	function Window:Collapse(v)
+		if v == nil then
+			v = not minimized
+		end
+		setMinimized(v)
 	end
 
 	function Window:Destroy()
@@ -922,11 +1051,291 @@ function Library:CreateWindow(cfg)
 		gui:Destroy()
 	end
 
+	-----------------------------------------------------------------
+	-- busca de funções: lupa ao lado do Server
+	-----------------------------------------------------------------
+	if cfg.Search ~= false then
+		local holder = new("Frame", { Size = UDim2.fromOffset(18, 18), LayoutOrder = 0 }, statusFrame)
+		local face = new("TextButton", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromScale(1, 1),
+		}, holder)
+		fill(face, "Field")
+		corner(face, 6)
+		stroke(face, "Stroke")
+		local iconHolder, setIcon = makeIcon(face, "search", 10, theme.Sub)
+		iconHolder.AnchorPoint = Vector2.new(0.5, 0.5)
+		iconHolder.Position = UDim2.fromScale(0.5, 0.5)
+		local scaler = new("UIScale", { Scale = 1 }, face)
+		shrinkOnPress(holder, scaler, 0.88)
+
+		local panel, outside = nil, nil
+		local isOpen = false
+		onTheme(function()
+			setIcon(isOpen and ACCENT or theme.Sub)
+		end)
+
+		local function closeSearch()
+			if panel then
+				panel:Destroy()
+				panel = nil
+			end
+			if outside then
+				outside:Disconnect()
+				outside = nil
+			end
+			isOpen = false
+			setIcon(theme.Sub)
+			if activeClose == closeSearch then
+				activeClose = nil
+			end
+		end
+
+		-- vai até a aba, rola até o item e pisca um destaque
+		local function jumpTo(entry)
+			closeSearch()
+			Window:SelectTab(entry.Tab)
+			task.spawn(function()
+				task.wait(0.08)
+				local inst, scroll = entry.Inst, entry.Tab.Scroll
+				if not (inst and inst.Parent) then
+					return
+				end
+				if scroll then
+					local s = uiScale.Scale
+					local rel = (inst.AbsolutePosition.Y - scroll.AbsolutePosition.Y) / s + scroll.CanvasPosition.Y
+					local maxY = math.max(0, (scroll.AbsoluteCanvasSize.Y - scroll.AbsoluteSize.Y) / s)
+					TweenService:Create(scroll, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+						CanvasPosition = Vector2.new(0, math.clamp(rel - 30, 0, maxY)),
+					}):Play()
+				end
+				local hl = new("Frame", {
+					Position = UDim2.fromOffset(-4, -2),
+					Size = UDim2.new(1, 8, 1, 4),
+					BackgroundColor3 = ACCENT,
+					BackgroundTransparency = 1,
+					ZIndex = 0,
+				}, inst)
+				corner(hl, 6)
+				for _ = 1, 2 do
+					TweenService:Create(hl, TweenInfo.new(0.15), { BackgroundTransparency = 0.6 }):Play()
+					task.wait(0.15)
+					TweenService:Create(hl, TweenInfo.new(0.5), { BackgroundTransparency = 1 }):Play()
+					task.wait(0.5)
+				end
+				hl:Destroy()
+			end)
+		end
+
+		-- filtra pelo nome, aba, seção e Keywords; todas as palavras digitadas precisam aparecer
+		local function matchEntries(query)
+			local q = query:lower():gsub("^%s+", ""):gsub("%s+$", "")
+			local tokens = {}
+			for t in q:gmatch("%S+") do
+				tokens[#tokens + 1] = t
+			end
+			local found = {}
+			for i, e in ipairs(Window.Index) do
+				local name = e.Name:lower()
+				local kw = e.Keywords
+				if type(kw) == "table" then
+					kw = table.concat(kw, " ")
+				end
+				local full = name .. " " .. (e.Section.Name .. " " .. e.Tab.Name .. " " .. (kw or "")):lower()
+				local ok = true
+				for _, t in ipairs(tokens) do
+					if not full:find(t, 1, true) then
+						ok = false
+						break
+					end
+				end
+				if ok then
+					local score = 1
+					if #tokens > 0 then
+						local pos = name:find(q, 1, true)
+						score = (pos == 1 and 4) or (pos and 3) or 2
+					end
+					found[#found + 1] = { entry = e, score = score, order = i }
+				end
+			end
+			table.sort(found, function(a, b)
+				if a.score ~= b.score then
+					return a.score > b.score
+				end
+				return a.order < b.order
+			end)
+			local out = {}
+			for _, f in ipairs(found) do
+				out[#out + 1] = f.entry
+			end
+			return out
+		end
+
+		local function openSearch()
+			closeActive()
+			isOpen = true
+			setIcon(ACCENT)
+			local PW, ROW = 224, 22
+			local rel = (face.AbsolutePosition - root.AbsolutePosition) / uiScale.Scale
+			local px = math.min(rel.X, size.X - 14 - PW)
+			local py = rel.Y + 18 + 6
+
+			panel = new("Frame", {
+				Position = UDim2.fromOffset(px, py),
+				Size = UDim2.fromOffset(PW, 62),
+				BackgroundColor3 = theme.Card,
+				BackgroundTransparency = 0,
+				ClipsDescendants = true,
+				ZIndex = 60,
+			}, root)
+			corner(panel, 10)
+			new("UIStroke", { Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Color = theme.Stroke }, panel)
+
+			local top = new("Frame", { Size = UDim2.new(1, 0, 0, 30) }, panel)
+			local sIcon = makeIcon(top, "search", 11, theme.Sub)
+			sIcon.AnchorPoint = Vector2.new(0, 0.5)
+			sIcon.Position = UDim2.new(0, 10, 0.5, 0)
+			local box = new("TextBox", {
+				Position = UDim2.fromOffset(28, 0),
+				Size = UDim2.new(1, -38, 1, 0),
+				PlaceholderText = "Search functions...",
+				PlaceholderColor3 = theme.Sub,
+				Text = "",
+				TextColor3 = theme.Text,
+				TextSize = 9,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				ClearTextOnFocus = false,
+			}, top)
+			box.FontFace = Fonts.reg
+			new("Frame", {
+				Position = UDim2.fromOffset(0, 30),
+				Size = UDim2.new(1, 0, 0, 1),
+				BackgroundColor3 = theme.Stroke,
+				BackgroundTransparency = 0,
+			}, panel)
+
+			local list = new("ScrollingFrame", {
+				Position = UDim2.fromOffset(0, 31),
+				Size = UDim2.new(1, 0, 0, 0),
+				CanvasSize = UDim2.new(),
+				AutomaticCanvasSize = Enum.AutomaticSize.Y,
+				ScrollBarThickness = 2,
+				ScrollBarImageColor3 = Color3.fromRGB(90, 96, 115),
+				ScrollingDirection = Enum.ScrollingDirection.Y,
+			}, panel)
+			new("UIListLayout", {
+				Padding = UDim.new(0, 1),
+				SortOrder = Enum.SortOrder.LayoutOrder,
+				HorizontalAlignment = Enum.HorizontalAlignment.Center,
+			}, list)
+			local empty = new("TextLabel", {
+				Text = "No functions found",
+				TextSize = 9,
+				TextColor3 = theme.Sub,
+				Position = UDim2.fromOffset(0, 31),
+				Size = UDim2.new(1, 0, 0, 28),
+				Visible = false,
+			}, panel)
+
+			local current = {}
+			local function refresh()
+				for _, c in ipairs(list:GetChildren()) do
+					if c:IsA("TextButton") then
+						c:Destroy()
+					end
+				end
+				current = matchEntries(box.Text)
+				local typed = box.Text ~= ""
+				for i, e in ipairs(current) do
+					local restAlpha = (i == 1 and typed) and 0.45 or 1
+					local r = new("TextButton", {
+						Size = UDim2.new(1, -8, 0, ROW),
+						BackgroundColor3 = theme.Field,
+						BackgroundTransparency = restAlpha,
+						LayoutOrder = i,
+					}, list)
+					corner(r, 6)
+					new("TextLabel", {
+						Text = e.Name,
+						TextSize = 9,
+						TextColor3 = theme.Text,
+						TextXAlignment = Enum.TextXAlignment.Left,
+						TextTruncate = Enum.TextTruncate.AtEnd,
+						Position = UDim2.fromOffset(8, 0),
+						Size = UDim2.new(0.56, -8, 1, 0),
+					}, r)
+					new("TextLabel", {
+						Text = e.Tab.Name .. " · " .. e.Section.Name,
+						TextSize = 7,
+						TextColor3 = theme.Sub,
+						TextXAlignment = Enum.TextXAlignment.Right,
+						TextTruncate = Enum.TextTruncate.AtEnd,
+						AnchorPoint = Vector2.new(1, 0),
+						Position = UDim2.new(1, -8, 0, 0),
+						Size = UDim2.new(0.44, -8, 1, 0),
+					}, r)
+					r.MouseEnter:Connect(function()
+						r.BackgroundTransparency = 0
+					end)
+					r.MouseLeave:Connect(function()
+						r.BackgroundTransparency = restAlpha
+					end)
+					r.MouseButton1Click:Connect(function()
+						jumpTo(e)
+					end)
+				end
+				local n = #current
+				empty.Visible = n == 0
+				local listH = (n == 0) and 28 or (math.min(n, 7) * (ROW + 1) + 4)
+				list.Size = UDim2.new(1, 0, 0, listH)
+				TweenService:Create(panel, TweenInfo.new(0.1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+					Size = UDim2.fromOffset(PW, 31 + listH),
+				}):Play()
+			end
+			refresh()
+			box:GetPropertyChangedSignal("Text"):Connect(refresh)
+			box.FocusLost:Connect(function(enter)
+				if enter and current[1] then
+					jumpTo(current[1])
+				end
+			end)
+
+			activeClose = closeSearch
+			outside = UserInputService.InputBegan:Connect(function(input)
+				if input.KeyCode == Enum.KeyCode.Escape then
+					closeSearch()
+					return
+				end
+				if input.UserInputType ~= Enum.UserInputType.MouseButton1 and input.UserInputType ~= Enum.UserInputType.Touch then
+					return
+				end
+				local p = UserInputService:GetMouseLocation()
+				if panel and not inside(panel, p) and not inside(face, p) then
+					closeSearch()
+				end
+			end)
+			task.defer(function()
+				if panel and box.Parent then
+					box:CaptureFocus()
+				end
+			end)
+		end
+
+		face.MouseButton1Click:Connect(function()
+			if isOpen then
+				closeSearch()
+			else
+				openSearch()
+			end
+		end)
+	end
+
 	moon.MouseButton1Click:Connect(function()
 		Window:SetTheme(themeName == "Dark" and "Light" or "Dark")
 	end)
 	minBtn.MouseButton1Click:Connect(function()
-		setMinimized(not minimized)
+		Window:Hide()
 	end)
 	closeBtn.MouseButton1Click:Connect(function()
 		Window:Destroy()
@@ -1054,6 +1463,7 @@ function Library:CreateWindow(cfg)
 			ScrollingDirection = Enum.ScrollingDirection.Y,
 			VerticalScrollBarInset = Enum.ScrollBarInset.None,
 		}, page)
+		Tab.Scroll = scroll
 		-- o padding fica num Frame comum: em ScrollingFrame o UIPadding não reduz a largura dos filhos em escala
 		local holder = new("Frame", {
 			Size = UDim2.new(1 / CS, 0, 0, 0), -- a largura é compensada porque o UIScale abaixo a multiplica
@@ -1158,6 +1568,18 @@ function Library:CreateWindow(cfg)
 			local colIndex = math.clamp(scfg.Column or ((#Tab.Sections) % columns) + 1, 1, columns)
 			Tab.Sections[#Tab.Sections + 1] = Section
 
+			-- registra o elemento no índice de busca da janela (lupa)
+			local function register(kind, name, inst, keywords)
+				Window.Index[#Window.Index + 1] = {
+					Kind = kind,
+					Name = tostring(name or ""),
+					Tab = Tab,
+					Section = Section,
+					Inst = inst,
+					Keywords = keywords,
+				}
+			end
+
 			local card = new("Frame", {
 				Name = Section.Name,
 				Size = UDim2.new(1, 0, 0, 0),
@@ -1238,6 +1660,7 @@ function Library:CreateWindow(cfg)
 				Section.Toggles += 1
 				updateCount()
 				local row = new("TextButton", { Size = UDim2.new(1, 0, 0, 15), LayoutOrder = nextOrder() }, body)
+				register("Toggle", o.Name or "Toggle", row, o.Keywords)
 				rowLabel(row, o.Name or "Toggle")
 				local sw = new("Frame", {
 					AnchorPoint = Vector2.new(1, 0.5),
@@ -1291,7 +1714,8 @@ function Library:CreateWindow(cfg)
 				o = o or {}
 				local min, max, inc = o.Min or 0, o.Max or 100, o.Increment or 1
 				local S = { Value = math.clamp(o.Default or min, min, max) }
-				local row = new("Frame", { Size = UDim2.new(1, 0, 0, 26), LayoutOrder = nextOrder() }, body)
+				local row = new("Frame", { Size = UDim2.new(1, 0, 0, 28), LayoutOrder = nextOrder() }, body)
+				register("Slider", o.Name or "Slider", row, o.Keywords)
 				rowLabel(row, o.Name or "Slider", UDim2.new(0.55, 0, 0, 12))
 				local val = new("TextLabel", {
 					AnchorPoint = Vector2.new(1, 0),
@@ -1302,8 +1726,8 @@ function Library:CreateWindow(cfg)
 					TextXAlignment = Enum.TextXAlignment.Right,
 				}, row)
 				local track = new("Frame", {
-					Position = UDim2.fromOffset(0, 19),
-					Size = UDim2.new(1, 0, 0, 3),
+					Position = UDim2.fromOffset(0, 18),
+					Size = UDim2.new(1, 0, 0, 4),
 				}, row)
 				fill(track, "Off")
 				corner(track, 2)
@@ -1315,13 +1739,13 @@ function Library:CreateWindow(cfg)
 				corner(bar, 2)
 				local knob = new("Frame", {
 					AnchorPoint = Vector2.new(0.5, 0.5),
-					Size = UDim2.fromOffset(10, 10),
+					Size = UDim2.fromOffset(14, 14),
 					BackgroundTransparency = 0,
 					ZIndex = 2,
 				}, track)
-				corner(knob, 5)
+				corner(knob, 7)
 				local kStroke = new("UIStroke", { Thickness = 0, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, knob)
-				local hit = new("TextButton", { Position = UDim2.fromOffset(0, 10), Size = UDim2.new(1, 0, 0, 16) }, row)
+				local hit = new("TextButton", { Position = UDim2.fromOffset(0, 10), Size = UDim2.new(1, 0, 0, 18) }, row)
 
 				local function render(animate)
 					local pct = (max > min) and (S.Value - min) / (max - min) or 0
@@ -1399,6 +1823,7 @@ function Library:CreateWindow(cfg)
 				end
 
 				local row = new("Frame", { Size = UDim2.new(1, 0, 0, 17), LayoutOrder = nextOrder() }, body)
+				register("Dropdown", o.Name or "Dropdown", row, o.Keywords)
 				rowLabel(row, o.Name or "Dropdown", UDim2.new(0.5, 0, 1, 0))
 				local btnW = o.Width or (multi and 104 or 84)
 				local btn = new("TextButton", {
@@ -1633,6 +2058,7 @@ function Library:CreateWindow(cfg)
 				}, hit)
 				corner(face, 5)
 				local scaler = new("UIScale", { Scale = 1 }, face)
+				register("Button", text, hit, o.Keywords)
 
 				local row = new("Frame", { Size = UDim2.fromScale(1, 1) }, face)
 				new("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 12) }, row)
