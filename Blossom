@@ -1785,16 +1785,11 @@ local function guiParent(screen)
 	end
 end
 
-function Window:Category(name)
-	local y = self.SidebarY + (self.SidebarHasTabs and Metrics.TabToCategory or 0)
-	label(self.Sidebar, { Fg = "InactiveText", Text = name, TextSize = 9, X = Metrics.Pad, RowH = 12, Y = y - 6, W = 120 })
-	self.SidebarY = y
-	self.SidebarAfterCategory = true
-end
+-- Categories were removed from the sidebar. Kept as a no-op so older scripts don't break.
+function Window:Category(name) end
 
 function Window:Tab(options)
-	local y = self.SidebarY + (self.SidebarAfterCategory and Metrics.CategoryToTab or Metrics.TabPitch)
-	self.SidebarAfterCategory, self.SidebarHasTabs = false, true
+	local y = self.SidebarY + Metrics.TabPitch
 	self.SidebarY = y
 
 	local tab = setmetatable({ Window = self, Name = options.Name, Y = y - Metrics.TabH / 2 }, Tab)
@@ -2803,7 +2798,7 @@ function Blossom.new(options)
 		ResizeJobs = {}, ResizeHandles = {},
 		Title = options.Title or "Blossom", Tabs = {}, Sections = {}, Columns = {}, Index = {}, Binds = {}, Colors = {}, Flags = {},
 		ThemeRows = {}, HotkeyEntries = {}, HotkeyOrder = {}, NotifyStack = {}, Connections = {}, Jobs = {}, Moved = {}, PendingThemeKeys = {}, FlagOwners = {},
-		ThemeClock = 0, SidebarY = Metrics.FirstCategory, SidebarHasTabs = false, SidebarAfterCategory = false,
+		ThemeClock = 0, SidebarY = Metrics.FirstCategory + Metrics.CategoryToTab - Metrics.TabPitch,
 		Visible = true, ThemeName = options.Theme or "Blossom", MenuKey = options.MenuKey or Enum.KeyCode.RightShift,
 		LastPopupTime = 0, DropdownClosedAt = 0,
 	}, Window)
