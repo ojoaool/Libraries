@@ -101,6 +101,20 @@ local Themes = {
 		Gradient = RGB(190, 190, 190), Shadow = RGB(0, 0, 0), HoveredElement = RGB(67, 70, 72),
 	},
 }
+local SHEET_URL = "https://raw.githubusercontent.com/ojoaool/wood-assets/main/new%20icons/split%20icons.png"
+local SHEET_FILE = "Blossom/icons_v1.png" -- troque o v1 se atualizar a imagem
+
+local function loadSheet()
+	local ok, asset = pcall(function()
+		if typeof(isfolder) == "function" and not isfolder("Blossom") then makefolder("Blossom") end
+		if not isfile(SHEET_FILE) then writefile(SHEET_FILE, game:HttpGet(SHEET_URL)) end
+		return getcustomasset(SHEET_FILE)
+	end)
+	return ok and asset or ""
+end
+
+local SHEET = loadSheet()
+
 local ThemeOrder = { "Blossom", "Afterglow", "Frostbite", "Volt", "Obsidian", "Sakura Drift", "Neon Mirage", "Copper Dust", "Abyss", "Porcelain", "Graphite" }
 local ThemeKeys = {
 	{ "Background", "Background" }, { "Tab", "Tab" }, { "Outline", "Outline" }, { "Inline", "Inline" },
@@ -715,11 +729,36 @@ local Icons = {
 	end)(),
 }
 
+-- Spritesheet icons (64px cells, 8 columns). Names follow the sheet row by row.
+local SheetNames = {
+	{ "home", "atv", "eye", "world", "sliders", "moon", "sun", "minus" },
+	{ "plus", "close", "chevron", "tick", "checkbox", "square", "trending", "waves" },
+	{ "hook", "chart", "swords", "person", "run", "tools", "pulse", "person_search" },
+	{ "support", "bug", "gem", "boat", "store", "server", "timer", "save" },
+	{ "palette", "speed", "exit", "send", "compass", "ban", "bag", "refresh" },
+	{ "download", "trash", "sync", "bolt", "power", "anchor", "keyboard", "magnifier" },
+}
+if SHEET ~= "" then
+	for row, names in SheetNames do
+		for col, name in names do
+			Icons[name] = { Image = SHEET, X = (col - 1) * 64, Y = (row - 1) * 64, S = 64 }
+		end
+	end
+end
+
 local function makeIcon(parent, name, size, color, hole, props)
 	props = props or {}
 	local root = new("Frame", { Name = "Icon", Size = Offset(size, size), Position = props.Position, AnchorPoint = props.AnchorPoint, ZIndex = props.ZIndex }, parent)
 	local icon = { Root = root, Parts = {} }
-	if type(name) == "string" and string.find(name, "rbxasset", 1, true) then
+	local def = type(name) == "string" and Icons[name]
+	if def and def.Image then
+		local image = new("ImageLabel", {
+			Size = Dim2(1, 0, 1, 0), Image = def.Image,
+			ImageRectOffset = Vec2(def.X, def.Y), ImageRectSize = Vec2(def.S, def.S),
+		}, root)
+		bind(image, "ImageColor3", color)
+		table.insert(icon.Parts, image)
+	elseif type(name) == "string" and string.find(name, "rbxasset", 1, true) then
 		local image = new("ImageLabel", { Size = Dim2(1, 0, 1, 0), Image = name }, root)
 		bind(image, "ImageColor3", color)
 		table.insert(icon.Parts, image)
