@@ -113,7 +113,10 @@ local function loadSheet()
 	return ok and asset or ""
 end
 
-local SHEET = loadSheet()
+-- Se voce subiu a imagem no Roblox (Creator Hub > Images), cole o ID aqui, ex.: "rbxassetid://123456789".
+-- Com um ID preenchido a lib nao baixa nada nem usa getcustomasset (evita o erro de EditableImage).
+local SHEET_ID = "rbxassetid://92168122340661"
+local SHEET = SHEET_ID ~= "" and SHEET_ID or loadSheet()
 
 local ThemeOrder = { "Blossom", "Afterglow", "Frostbite", "Volt", "Obsidian", "Sakura Drift", "Neon Mirage", "Copper Dust", "Abyss", "Porcelain", "Graphite" }
 local ThemeKeys = {
